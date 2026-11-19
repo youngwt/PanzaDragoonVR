@@ -16,10 +16,11 @@ namespace PanzaDragoonVR;
 /// extracted behind the scene, its progress on the same board, and the folder is read again when it ends.
 /// The floor and canopy scroll past as though the player were flying forwards, placed and paced by the
 /// asset folder's <c>tuning.json</c> or the built-in values. In VR, a reticle shows where the left controller aims,
-/// and turns orange-red over a cube.
+/// and turns orange-red over a cube, and holding the left controller's top trigger fires bolts along the same ray
+/// that destroy the cubes they reach.
 /// This file holds the scene and its assets; the other jobs are in the <c>Main.*.cs</c> files beside it:
 /// extraction, the board, the OpenXR session, the refresh rate, the scroll, the tuning, the development
-/// mode's tuning list and the reticle.
+/// mode's tuning list, the reticle and the shots.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -70,12 +71,14 @@ public partial class Main : Node3D
 
         ConnectOpenXr(_openXr);
         StartReticle();
+        StartShots();
     }
 
     /// <summary>
     /// Tries each frame to place the board and the dragon's seat until both are placed, the board waiting while the
     /// head looks straight up or down, watches extraction while it runs, drives the development mode's tuning list,
-    /// scrolls the floor and canopy and, in VR, places the reticle and finds the cube it is over.
+    /// scrolls the floor and canopy and, in VR, places the reticle and finds the cube it is over, then fires and
+    /// moves the bolts and destroys the cubes they reach.
     /// </summary>
     public override void _Process(double delta)
     {
@@ -88,6 +91,7 @@ public partial class Main : Node3D
         DriveTuningMenu(delta);
         Scroll(delta);
         PlaceReticle();
+        DriveShots(delta);
     }
 
     /// <summary>

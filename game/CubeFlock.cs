@@ -9,7 +9,7 @@ namespace PanzaDragoonVR;
 /// each tumbling as it goes and hidden while destroyed. Each is a grey cube, the placeholder for
 /// <see cref="AssetIds.E03Flyer"/>, built from the scene's box mesh and material; when the asset folder supplies the
 /// model, each cube carries its own copy in place of the grey cube. Where each cube is and whether it is present can
-/// be read, for the aim.
+/// be read, for the aim, and a cube destroyed, for the shots.
 /// </summary>
 public partial class CubeFlock : Node3D
 {
@@ -44,6 +44,16 @@ public partial class CubeFlock : Node3D
 
     /// <summary>Whether cube <paramref name="cube"/> is present: false from its destruction until it returns.</summary>
     public bool IsPresent(int cube) => _flight.IsPresent(cube);
+
+    /// <summary>
+    /// Destroys cube <paramref name="cube"/>, hiding it at once until it returns <see cref="CubeFlight.ReturnSeconds"/>
+    /// later. A cube destroyed already is left as it is.
+    /// </summary>
+    public void Destroy(int cube)
+    {
+        _flight.Destroy(cube);
+        _cubes[cube].Visible = false;
+    }
 
     /// <summary>
     /// Flies <paramref name="model"/> in place of the grey cubes: the first cube carries it and each other cube a

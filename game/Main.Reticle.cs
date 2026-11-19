@@ -23,12 +23,12 @@ public partial class Main
     private ShaderMaterial? _reticleMaterial;
 
     /// <summary>
-    /// The index of the cube in <see cref="CubeFlock"/> the reticle is over, for the shots to read; null when it is
-    /// over none or hidden.
+    /// The index of the cube in <see cref="CubeFlock"/> the reticle is over, which sets its colour; null when it is
+    /// over none or hidden. The shots do not read it: each bolt finds its own hit along its flight.
     /// </summary>
     private int? _aimedCube;
 
-    // The cubes' centres and presence, filled each frame for the aim test.
+    // The cubes' centres and presence, filled each frame for the aim test and the shots.
     private readonly ReticlePoint[] _cubeCentres = new ReticlePoint[CubeFlight.Count];
     private readonly bool[] _cubesPresent = new bool[CubeFlight.Count];
 
