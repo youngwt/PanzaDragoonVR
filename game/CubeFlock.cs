@@ -8,7 +8,8 @@ namespace PanzaDragoonVR;
 /// The six target cubes, corkscrewing round the player's origin on the paths <see cref="CubeFlight"/> gives them,
 /// each tumbling as it goes and hidden while destroyed. Each is a grey cube, the placeholder for
 /// <see cref="AssetIds.E03Flyer"/>, built from the scene's box mesh and material; when the asset folder supplies the
-/// model, each cube carries its own copy in place of the grey cube.
+/// model, each cube carries its own copy in place of the grey cube. Where each cube is and whether it is present can
+/// be read, for the aim.
 /// </summary>
 public partial class CubeFlock : Node3D
 {
@@ -37,6 +38,12 @@ public partial class CubeFlock : Node3D
         _flight.Advance(delta);
         Place();
     }
+
+    /// <summary>Where cube <paramref name="cube"/>'s centre is in the scene, whether it is present or not.</summary>
+    public Vector3 CentreOf(int cube) => _cubes[cube].GlobalPosition;
+
+    /// <summary>Whether cube <paramref name="cube"/> is present: false from its destruction until it returns.</summary>
+    public bool IsPresent(int cube) => _flight.IsPresent(cube);
 
     /// <summary>
     /// Flies <paramref name="model"/> in place of the grey cubes: the first cube carries it and each other cube a
