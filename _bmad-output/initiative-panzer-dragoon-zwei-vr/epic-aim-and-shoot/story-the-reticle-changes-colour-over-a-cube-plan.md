@@ -104,3 +104,4 @@ Quick lens, one pass: 1 low patched; 1 not a code finding.
 
 **Manual checks (if no CLI):**
 - Headset (the author): the reticle turns orange-red over each of the six cubes and white off them; 90 Hz.
+- 2026-11-19, the author in the headset (`4aa4857`): "lgtm", on the reticle turning orange-red over the cubes and white off them. The log read `PDZ-FPS target=90 avg=90.0`.
