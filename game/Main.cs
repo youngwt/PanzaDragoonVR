@@ -52,10 +52,10 @@ public partial class Main : Node3D
 
         _tiling = new Shader { Code = TilingShader };
         // The scene starts on what the folder already holds; extraction, if any, runs behind it.
-        (ImageTexture? floor, ImageTexture? canopy, Node3D? flyer, Node3D? dragon, Node3D? gun, LaunchReport report) = LoadAssets();
+        (ImageTexture? floor, ImageTexture? canopy, Node3D? flyer, Node3D? dragon, Node3D? gun, ImageTexture[]? reticle, LaunchReport report) = LoadAssets();
         _extraction = StartExtraction(ref report);
         AssetFolder.LogReport(report);
-        ShowAssets(floor, canopy, flyer, dragon, gun, report);
+        ShowAssets(floor, canopy, flyer, dragon, gun, reticle, report);
         if (_extraction != null)
         {
             ShowProgress(_extraction.Board);
@@ -100,10 +100,11 @@ public partial class Main : Node3D
 
     /// <summary>
     /// Shows the launch report on the board, dresses the floor and canopy in their images or placeholders,
-    /// flies copies of the model or the grey cubes, seats the player on the dragon's model or the grey dragon and puts the
-    /// gun's model or the grey gun in the left hand: at launch, and again when the folder is read after extraction.
+    /// flies copies of the model or the grey cubes, seats the player on the dragon's model or the grey dragon, puts the
+    /// gun's model or the grey gun in the left hand and draws the reticle and the lock marks from the disc's frames or as
+    /// the drawn ring: at launch, and again when the folder is read after extraction.
     /// </summary>
-    private void ShowAssets(ImageTexture? floor, ImageTexture? canopy, Node3D? flyer, Node3D? dragon, Node3D? gun, LaunchReport report)
+    private void ShowAssets(ImageTexture? floor, ImageTexture? canopy, Node3D? flyer, Node3D? dragon, Node3D? gun, ImageTexture[]? reticle, LaunchReport report)
     {
         _report = report;
         // What the launch check found, readable in the headset; it stays for as long as the app runs.
@@ -119,6 +120,7 @@ public partial class Main : Node3D
         CarryOrPlaceholder(AssetIds.E03Flyer, "flown", flyer, Cubes.Carry);
         CarryOrPlaceholder(AssetIds.DragonRide, "shown", dragon, Dragon.Carry);
         CarryOrPlaceholder(AssetIds.RiderGun, "held", gun, Gun.Carry);
+        UseReticleImages(reticle);
     }
 
     /// <summary>
@@ -144,13 +146,14 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// The images and models the asset folder supplies, null for each placeholder, and the launch
+    /// The images and models the asset folder supplies, null for each placeholder, the reticle's four frames or null
+    /// when any of them is not supplied (see <see cref="ReticleImages"/>), and the launch
     /// report with the tuning file's problems, for the caller to log once it is complete. The folder
     /// is found and the tuning read the first time.
     /// Whatever goes wrong in loading, the scene and OpenXR still start: everything is a placeholder
     /// and the report says loading failed.
     /// </summary>
-    private (ImageTexture? Floor, ImageTexture? Canopy, Node3D? Flyer, Node3D? Dragon, Node3D? Gun, LaunchReport Report) LoadAssets()
+    private (ImageTexture? Floor, ImageTexture? Canopy, Node3D? Flyer, Node3D? Dragon, Node3D? Gun, ImageTexture[]? Reticle, LaunchReport Report) LoadAssets()
     {
         AssetFolder? assets = null;
         ImageTexture? floor = null;
@@ -158,6 +161,7 @@ public partial class Main : Node3D
         Node3D? flyer = null;
         Node3D? dragon = null;
         Node3D? gun = null;
+        ImageTexture[]? reticle = null;
         LaunchReport report;
         try
         {
@@ -173,6 +177,7 @@ public partial class Main : Node3D
             flyer = assets.Model(AssetIds.E03Flyer);
             dragon = assets.Model(AssetIds.DragonRide);
             gun = assets.Model(AssetIds.RiderGun);
+            reticle = ReticleImages(assets);
             assets.LogSummary();
             report = assets.Report();
         }
@@ -186,6 +191,7 @@ public partial class Main : Node3D
             dragon = null;
             gun?.Free();
             gun = null;
+            reticle = null;
             string reason = DiscExtraction.Reason(e);
             GD.PushWarning($"{AssetFolder.LogTag} loading the asset folder failed ({reason}); running on placeholders");
             report = FailedReport(assets, reason);
@@ -194,7 +200,39 @@ public partial class Main : Node3D
         // The tuning is read once, from the folder found above (or none); its problems join every report.
         ReadTuning();
         report = report.WithTuningProblems(_tuningProblems);
-        return (floor, canopy, flyer, dragon, gun, report);
+        return (floor, canopy, flyer, dragon, gun, reticle, report);
+    }
+
+    /// <summary>
+    /// The reticle's four frames from <paramref name="assets"/>, in order, or null for the drawn ring when any is not
+    /// supplied: they are a set. Each frame missing for a reason other than not being listed has the folder's usual
+    /// problem line; a set only partly supplied is also logged, naming the frames missing.
+    /// </summary>
+    private static ImageTexture[]? ReticleImages(AssetFolder assets)
+    {
+        var frames = new ImageTexture?[AssetIds.HudReticle.Length];
+        var missing = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < frames.Length; i++)
+        {
+            frames[i] = assets.Image(AssetIds.HudReticle[i], fixAlphaEdges: true);
+            if (frames[i] == null)
+            {
+                missing.Add(AssetIds.HudReticle[i]);
+            }
+        }
+
+        if (missing.Count == 0)
+        {
+            return System.Array.ConvertAll(frames, f => f!);
+        }
+
+        if (missing.Count < frames.Length)
+        {
+            GD.PushWarning($"{AssetFolder.LogTag} the reticle's frames are used only all together and {string.Join(", ", missing)} " +
+                $"{(missing.Count == 1 ? "is" : "are")} not supplied; using the placeholder ring for {string.Join(", ", AssetIds.HudReticle)}");
+        }
+
+        return null;
     }
 
     /// <summary>

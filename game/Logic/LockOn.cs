@@ -94,6 +94,12 @@ public sealed class LockOn
     /// <summary>How many lasers are in flight.</summary>
     public int LaserCount => _laserCount;
 
+    /// <summary>
+    /// Whether the trigger is locking: held, as <see cref="Trigger"/> last read it, for <see cref="HoldSeconds"/> since its
+    /// press, whether or not anything is picked or locked. False once it is released or the locks are dropped.
+    /// </summary>
+    public bool IsLocking => _held && _heldFor >= HoldSeconds - 1e-9;
+
     /// <summary>The cube of lock <paramref name="index"/>, numbered from 0 below <see cref="LockCount"/> in the order taken.</summary>
     public int LockAt(int index)
     {

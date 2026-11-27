@@ -91,6 +91,7 @@ context:
 ## Plan Change Log
 
 - 2026-11-15, after the author's checks: on the author's word ("can you move the tuning list onto the right hand"), the tuning list's label hangs from the right controller, the one that drives it, leaving the left hand to the reticle and the gun. This goes against the frozen Always "its label above the left controller"; it is its own commit, and the asset contract and `tools/README.md` say so.
+- 2026-11-27, story 13: on the author's word of 2026-11-15 (the reticle is the game's own graphic, extracted from the disc, with the drawn ring as its placeholder), the game draws the disc's reticle frames `hud.reticle_0` to `hud.reticle_3` when the folder supplies them. This goes against the frozen Always "a shape the game draws itself, not an image file"; it is its own commit, named in story 13's plan.
 
 ## Review Triage Log
 

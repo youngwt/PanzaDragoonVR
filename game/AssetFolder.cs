@@ -81,8 +81,12 @@ public sealed class AssetFolder
     /// <summary>
     /// The image the folder supplies for <paramref name="id"/>, ready to tile, or null for the
     /// placeholder. A fallback for any reason other than the ID not being listed is logged.
+    /// With <paramref name="fixAlphaEdges"/>, the colour of each fully transparent pixel is taken from its opaque
+    /// neighbours before the mipmaps are made, so filtering bleeds no hidden colour into the edges: for sprites
+    /// such as the reticle's frames, whose transparent pixels keep a colour table's entry 0. The file is unchanged.
     /// </summary>
-    public ImageTexture? Image(string id) => Load(id, AssetManifest.ImageKind, Decode);
+    public ImageTexture? Image(string id, bool fixAlphaEdges = false) =>
+        Load(id, AssetManifest.ImageKind, file => Decode(file, fixAlphaEdges));
 
     /// <summary>
     /// The model the folder supplies for <paramref name="id"/>, built and ready to add to the scene, or
@@ -159,7 +163,7 @@ public sealed class AssetFolder
     }
 
     /// <summary>Decodes an image file; null, with the problem recorded, when it is not a PNG that decodes.</summary>
-    private ImageTexture? Decode(AssetFile file)
+    private ImageTexture? Decode(AssetFile file, bool fixAlphaEdges)
     {
         // Decoded as a PNG whatever the file's name, since the image kind is PNG.
         var image = new Godot.Image();
@@ -168,6 +172,11 @@ public sealed class AssetFolder
         {
             LoadProblem(file.Id, $"{file.Id}: {file.Listed}: unreadable image: the PNG could not be decoded ({error})", file.Full);
             return null;
+        }
+
+        if (fixAlphaEdges)
+        {
+            image.FixAlphaEdges();
         }
 
         // Smaller copies for the distance, as for the placeholders, so far tiles do not shimmer.

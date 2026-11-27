@@ -23,4 +23,19 @@ public static class AssetIds
 
     /// <summary>The rider's gun, held in the left hand; its placeholder is the grey gun built in <see cref="HeldGun"/>.</summary>
     public const string RiderGun = "rider.gun";
+
+    /// <summary>The reticle at rest, frame 0 of the disc's four; with the other three, its placeholder is the ring the game draws.</summary>
+    public const string HudReticle0 = "hud.reticle_0";
+
+    /// <summary>The reticle's frame 1, the first step while locking.</summary>
+    public const string HudReticle1 = "hud.reticle_1";
+
+    /// <summary>The reticle's frame 2.</summary>
+    public const string HudReticle2 = "hud.reticle_2";
+
+    /// <summary>The reticle's frame 3, the last step while locking, and the lock marks.</summary>
+    public const string HudReticle3 = "hud.reticle_3";
+
+    /// <summary>The reticle's four frames in order: a set, used all together or not at all.</summary>
+    public static readonly string[] HudReticle = { HudReticle0, HudReticle1, HudReticle2, HudReticle3 };
 }

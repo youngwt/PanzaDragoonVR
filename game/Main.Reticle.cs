@@ -5,11 +5,14 @@ using PanzaDragoonVR.Logic;
 namespace PanzaDragoonVR;
 
 /// <summary>
-/// The aiming reticle, in VR only: a ring the game draws itself, where the ray from the left controller's aim point
-/// along the held gun's barrel leaves a sphere of <see cref="ReticlePlacement.Radius"/> around the head, facing the
-/// head and drawn over the scene.
+/// The aiming reticle, in VR only: the disc's own reticle when the asset folder supplies its four frames
+/// (<see cref="AssetIds.HudReticle"/>), else a ring the game draws itself as the placeholder, where the ray from the left
+/// controller's aim point along the held gun's barrel leaves a sphere of <see cref="ReticlePlacement.Radius"/> around
+/// the head, facing the head and drawn over the scene.
 /// It hides while the left controller is not tracked. While its ray is within <see cref="AimTest.ReachDegrees"/> of a
-/// present cube, that cube is kept as the one aimed at and the ring turns orange-red.
+/// present cube, that cube is kept as the one aimed at and the reticle at rest turns orange-red. With the disc's frames,
+/// the reticle steps up through frames 1 to 3 while the lock-on is locking and back down after (<see cref="ReticleFrames"/>),
+/// those frames untinted, as the disc draws them; the drawn ring does not step.
 /// </summary>
 public partial class Main
 {
@@ -19,11 +22,26 @@ public partial class Main
     /// <summary>The ring's colour over a target: a clear orange-red on the white ring. Built in, not a tuning setting.</summary>
     private static readonly Color ReticleOnTarget = new(1f, 0.35f, 0.2f);
 
-    // One shader for every ring: the reticle and the lock-on's marks. Made by StartReticle, before the marks.
+    // One shader for every drawn ring and one for every disc frame: the reticle and the lock-on's marks. Made by
+    // StartReticle, before the marks.
     private Shader? _ringShader;
+    private Shader? _spriteShader;
+
+    // The drawn ring's square quad, and one quad for each disc frame, as wide as the ring and as tall as its aspect gives.
+    private QuadMesh? _ringMesh;
+    private QuadMesh[]? _frameMeshes;
+
+    // The disc's four frames, or null for the drawn ring. Set by ShowAssets, which can come before StartReticle.
+    private ImageTexture[]? _reticleImages;
+
+    private readonly ReticleFrames _reticleSteps = new();
 
     private MeshInstance3D? _reticle;
     private ShaderMaterial? _reticleMaterial;
+
+    // What the reticle was last drawn as, so its material is only changed when that changes: the frame, or -1 for the
+    // drawn ring, and its tint.
+    private (int Frame, Color Tint) _reticleLook = (int.MinValue, default);
 
     /// <summary>
     /// The index of the cube in <see cref="CubeFlock"/> the reticle is over, which sets its colour; null when it is
@@ -71,31 +89,119 @@ public partial class Main
         }
         """;
 
+    /// <summary>
+    /// One of the disc's reticle frames on a quad, drawn as the ring is: unlit, without a depth test, over the scene.
+    /// Index 0 is transparent in the image. <c>tint</c> multiplies the frame's colours: white leaves them as the disc has them.
+    /// </summary>
+    private const string ReticleSpriteShader = """
+        shader_type spatial;
+        render_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled, blend_mix;
+
+        uniform sampler2D frame : source_color, filter_linear_mipmap, repeat_disable;
+        uniform vec3 tint : source_color = vec3(1.0);
+
+        void fragment() {
+            vec4 colour = texture(frame, UV);
+            ALBEDO = colour.rgb * tint;
+            ALPHA = colour.a;
+        }
+        """;
+
     /// <summary>Builds the reticle, hidden until the left controller is tracked. Called only once OpenXR has started.</summary>
     private void StartReticle()
     {
         _ringShader = new Shader { Code = ReticleShader };
-        (_reticle, _reticleMaterial) = BuildRing("Reticle", ReticleOffTarget);
+        _spriteShader = new Shader { Code = ReticleSpriteShader };
+        _ringMesh = new QuadMesh { Size = new Vector2(ReticlePlacement.Size, ReticlePlacement.Size) };
+        (_reticle, _reticleMaterial) = BuildRing("Reticle");
         AddChild(_reticle);
+        UseReticleImages(_reticleImages);
     }
 
     /// <summary>
-    /// A hidden ring of the reticle's size, tinted <paramref name="tint"/>, with its own material so its tint can be
-    /// changed alone: the reticle and the lock-on's marks are each one.
+    /// Draws the reticle and the lock marks from <paramref name="images"/>, the disc's four frames, or as the drawn
+    /// ring when it is null: at launch and again when the folder is read after extraction.
     /// </summary>
-    private (MeshInstance3D Ring, ShaderMaterial Material) BuildRing(string name, Color tint)
+    private void UseReticleImages(ImageTexture[]? images)
+    {
+        _reticleImages = images;
+        _frameMeshes = images == null ? null : System.Array.ConvertAll(images, image => new QuadMesh
+        {
+            // Each frame keeps its own aspect: as wide as the ring, centred where the ring is.
+            Size = new Vector2(ReticlePlacement.Size, ReticlePlacement.Size * image.GetHeight() / image.GetWidth()),
+        });
+        _reticleLook = (int.MinValue, default);
+        ShowReticleLook();
+        ShowLockMarkLook();
+    }
+
+    /// <summary>
+    /// A hidden quad of the reticle's size with its own material, so its look can be changed alone: the reticle and the
+    /// lock-on's marks are each one. <see cref="ShowLook"/> gives it its look.
+    /// </summary>
+    private (MeshInstance3D Ring, ShaderMaterial Material) BuildRing(string name)
     {
         var material = new ShaderMaterial { Shader = _ringShader, RenderPriority = 5 };
-        material.SetShaderParameter("tint", tint);
         var ring = new MeshInstance3D
         {
             Name = name,
-            Mesh = new QuadMesh { Size = new Vector2(ReticlePlacement.Size, ReticlePlacement.Size) },
+            Mesh = _ringMesh,
             MaterialOverride = material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false,
         };
         return (ring, material);
+    }
+
+    /// <summary>
+    /// Draws <paramref name="ring"/> as disc frame <paramref name="frame"/>, or as the drawn ring when there are no disc
+    /// frames, tinted <paramref name="tint"/>.
+    /// </summary>
+    private void ShowLook(MeshInstance3D ring, ShaderMaterial material, int frame, Color tint)
+    {
+        if (_reticleImages == null || _frameMeshes == null)
+        {
+            material.Shader = _ringShader;
+            ring.Mesh = _ringMesh;
+        }
+        else
+        {
+            material.Shader = _spriteShader;
+            material.SetShaderParameter("frame", _reticleImages[frame]);
+            ring.Mesh = _frameMeshes[frame];
+        }
+
+        material.SetShaderParameter("tint", tint);
+    }
+
+    /// <summary>
+    /// Draws the reticle as it should look now, when that has changed: the drawn ring, orange-red over a cube; or the
+    /// disc's frame the steps give, frame 0 orange-red over a cube and the others untinted.
+    /// </summary>
+    private void ShowReticleLook()
+    {
+        if (_reticle == null || _reticleMaterial == null)
+        {
+            return;
+        }
+
+        bool sprites = _reticleImages != null;
+        int frame = sprites ? _reticleSteps.Frame : -1;
+        Color tint = frame > ReticleFrames.Rest || _aimedCube == null ? ReticleOffTarget : ReticleOnTarget;
+        if ((frame, tint) == _reticleLook)
+        {
+            return;
+        }
+
+        _reticleLook = (frame, tint);
+        ShowLook(_reticle, _reticleMaterial, sprites ? frame : ReticleFrames.Rest, tint);
+    }
+
+    /// <summary>Steps the reticle's frame by the lock-on's state, after it has read the trigger, and draws it.</summary>
+    private void StepReticle(double delta)
+    {
+        _reticleSteps.Step(_lockOn.IsLocking, delta);
+        ShowReticleLook();
     }
 
     /// <summary>
@@ -157,7 +263,7 @@ public partial class Main
         Aim(AimTest.Pick(aim.Origin.X, aim.Origin.Y, aim.Origin.Z, forward.X, forward.Y, forward.Z, _cubeCentres, _cubesPresent));
     }
 
-    /// <summary>Keeps <paramref name="cube"/> as the one aimed at and, when that changes, colours the ring to match.</summary>
+    /// <summary>Keeps <paramref name="cube"/> as the one aimed at and, when that changes, colours the reticle to match.</summary>
     private void Aim(int? cube)
     {
         if (cube == _aimedCube)
@@ -166,6 +272,6 @@ public partial class Main
         }
 
         _aimedCube = cube;
-        _reticleMaterial?.SetShaderParameter("tint", cube == null ? ReticleOffTarget : ReticleOnTarget);
+        ShowReticleLook();
     }
 }

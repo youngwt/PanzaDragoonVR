@@ -7,7 +7,8 @@ namespace PanzaDragoonVR;
 /// <summary>
 /// The gun's lock-on, in VR only, Rez style, on the left controller's top (index) trigger that also fires the bolts:
 /// held past <see cref="LockOn.HoldSeconds"/>, <see cref="LockOn"/> locks each cube the reticle is over, up to
-/// <see cref="LockOn.MaxLocks"/>, each marked by an orange-red ring like the reticle that stays on it; released, one
+/// <see cref="LockOn.MaxLocks"/>, each marked by the reticle's last frame, red, as the disc draws it (or, with the drawn
+/// ring, an orange-red ring like the reticle), that stays on it; released, one
 /// homing laser per lock curves out from the left controller's aim point and destroys its cube on arrival. Losing the
 /// focus or the left controller's tracking drops the locks without firing. The lasers are drawn from a fixed pool of
 /// bright unlit cyan sticks along their curves, the author's own shapes.
@@ -32,17 +33,21 @@ public partial class Main
     private readonly bool[] _cubesLanded = new bool[CubeFlight.Count];
 
     private MeshInstance3D[]? _lockMarks;
+    private ShaderMaterial[]? _lockMarkMaterials;
     private MeshInstance3D[]? _laserPool;
 
     /// <summary>Builds the lock marks and the lasers' pool, all hidden. Called only once OpenXR has started.</summary>
     private void StartLockOn()
     {
         _lockMarks = new MeshInstance3D[LockOn.MaxLocks];
+        _lockMarkMaterials = new ShaderMaterial[LockOn.MaxLocks];
         for (int i = 0; i < _lockMarks.Length; i++)
         {
-            (_lockMarks[i], _) = BuildRing($"LockMark{i}", ReticleOnTarget);
+            (_lockMarks[i], _lockMarkMaterials[i]) = BuildRing($"LockMark{i}");
             AddChild(_lockMarks[i]);
         }
+
+        ShowLockMarkLook();
 
         // A stick one metre long, scaled along its length to each piece of the trail.
         var mesh = new BoxMesh { Size = new Vector3(LaserWidth, LaserWidth, 1) };
@@ -108,8 +113,27 @@ public partial class Main
                 aim.Origin.X, aim.Origin.Y, aim.Origin.Z, barrel.X, barrel.Y, barrel.Z, up.X, up.Y, up.Z);
         }
 
+        StepReticle(delta);
         PlaceLockMarks();
         DrawLasers();
+    }
+
+    /// <summary>
+    /// Draws every lock mark as the disc's last reticle frame, untinted, or with the drawn ring as an orange-red ring:
+    /// when the marks are built and whenever the folder's reticle frames change.
+    /// </summary>
+    private void ShowLockMarkLook()
+    {
+        if (_lockMarks == null || _lockMarkMaterials == null)
+        {
+            return;
+        }
+
+        Color tint = _reticleImages == null ? ReticleOnTarget : ReticleOffTarget;
+        for (int i = 0; i < _lockMarks.Length; i++)
+        {
+            ShowLook(_lockMarks[i], _lockMarkMaterials[i], ReticleFrames.Last, tint);
+        }
     }
 
     /// <summary>Shows a mark on each locked cube, at the reticle's distance on the line from the head to it and facing the head, and hides the rest.</summary>
