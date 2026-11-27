@@ -99,3 +99,4 @@ Quick lens, one pass: 1 medium and 6 low patched; 1 not a code finding.
 
 **Manual checks (if no CLI):**
 - The author looks at the PNG and recognises the reticle (and the lock-on marker, if separate).
+- 2026-11-27, the author on `extracted/sprite-probe-jp/sheet.png` (`d0e0cee`): "yes they look right", recognising the reticle's frames and the marker; "extract all 4", deciding that story 13 extracts all four frames. Entry 13's `unknown` is replaced by the answer and the decision is in its notes.

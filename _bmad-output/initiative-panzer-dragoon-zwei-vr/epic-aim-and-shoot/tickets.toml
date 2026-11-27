@@ -99,7 +99,8 @@ covers = ["CAP-6"]
 after = [5, 12]             # 5: both change the reticle's drawing
 hitl = true                 # the author checks it in the headset
 risk = "medium"
-unknown = "Where and in what format the reticle graphic is on the disc, which spike 12 settles."
+unknown = "Answered by spike 12 (zwei-disc-formats.md, Reticle and lock-on marker): four 24-pixel-wide colour mode 1 sprites in `COMMON.CGB`, stored plain, each with its own 16-colour table in the same file, found through the frame list in `1ST_READ.PRG` (the list's offset differs on PAL; `COMMON.CGB` is the same on both discs); `tools/sprite_probe.py` is the reference."
+notes = ["Decision (author, 2026-11-27): extract all four frames (the white ring and the pink, orange and red ones), not frame 0 only; the lock-on marker is not extracted."]
 
 [[entry]]
 id = 9
