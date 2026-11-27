@@ -91,7 +91,8 @@ public partial class Main
 
     /// <summary>
     /// One of the disc's reticle frames on a quad, drawn as the ring is: unlit, without a depth test, over the scene.
-    /// Index 0 is transparent in the image. <c>tint</c> multiplies the frame's colours: white leaves them as the disc has them.
+    /// Index 0 is transparent in the image; a black edge one texel wide is drawn round the coloured parts. <c>tint</c>
+    /// multiplies the frame's colours, not the edge: white leaves them as the disc has them.
     /// </summary>
     private const string ReticleSpriteShader = """
         shader_type spatial;
@@ -102,8 +103,19 @@ public partial class Main
 
         void fragment() {
             vec4 colour = texture(frame, UV);
-            ALBEDO = colour.rgb * tint;
-            ALPHA = colour.a;
+            // A black edge one texel wide round the coloured parts, so the ring reads against the pale sky: the most
+            // opaque of the eight neighbours, where this texel is less opaque.
+            vec2 texel = 1.0 / vec2(textureSize(frame, 0));
+            float near = 0.0;
+            for (int x = -1; x <= 1; x++) {
+                for (int y = -1; y <= 1; y++) {
+                    near = max(near, texture(frame, UV + vec2(float(x), float(y)) * texel).a);
+                }
+            }
+            float edge = max(near - colour.a, 0.0);
+            float alpha = max(colour.a, edge);
+            ALBEDO = alpha > 0.0 ? colour.rgb * tint * (colour.a / alpha) : vec3(0.0);
+            ALPHA = alpha;
         }
         """;
 
