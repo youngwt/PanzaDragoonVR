@@ -1,6 +1,6 @@
 # Zwei disc formats
 
-What is known about the disc as of 2026-11-09 (first written 2026-10-06), worked out from the image and one Episode 3 save state. "By eye" means confirmed only by looking at the output.
+What is known about the disc as of 2026-11-27 (first written 2026-10-06), worked out from the image and one Episode 3 save state. "By eye" means confirmed only by looking at the output.
 
 ## Disc
 
@@ -18,10 +18,10 @@ What is known about the disc as of 2026-11-09 (first written 2026-10-06), worked
 | `E03CMN`, `E03B0N0`..`E03B1N2`, `E03BOSS`, `E03END` (`.MDB` + `.CGB`) | Episode 3 models and textures | Textures decoded; geometry in the second layout (see Models) |
 | `DRA01A`..`DRA10J` (`.MDB`, `.CGB`, `.MTB`) | The ten dragon forms | Textures and geometry worked out (see Models); `.MTB` is the forms' motion, worked out (see Motion) |
 | `DRAnnE01`..`E07.GRB` | Per-corner shading words, 8 bytes a polygon | Confirmed for Episode 3 and `DRA09I`: the game points the models at `E03` (see Shading) |
-| `COMMON.MDB`, `.CGB` | The rider | Geometry worked out (see The rider) |
+| `COMMON.MDB`, `.CGB` | The rider. `COMMON.CGB` also holds sprites no `.MDB` record names, among them the aiming reticle and the lock-on marker | Geometry worked out (see The rider); reticle confirmed, marker a lead (see Reticle and lock-on marker) |
 | `EPISODE2.SCB` (131,072 bytes) | The only `.SCB` on the disc | Guess: an Episode 2 scroll plane |
 | `OPENINGA/B/C.cpk` | Intro videos | Not needed |
-| `1ST_READ.PRG` | Core engine, including the LZ77 unpacker at 0x0600FD1C (see Floor and canopy) | Loads at 0x06008000 |
+| `1ST_READ.PRG` | Core engine, including the LZ77 unpacker at 0x0600FD1C (see Floor and canopy), and the reticle's frame list and the lock-on marker's command words (see Reticle and lock-on marker) | Loads at 0x06008000 |
 
 ## Textures: `.CGB` + `.MDB`
 
@@ -335,6 +335,69 @@ LZ77, read from the unpacker's code and confirmed by the comparisons above:
 - Code that writes the maps: they are packed data.
 - `EPISODE3.PRG` changing once loaded: the save state's work RAM H from 0x06080000 equals the file byte for byte, packed planes included, so the game unpacks straight into VRAM and keeps no unpacked copy.
 
+## Reticle and lock-on marker
+
+Found 2026-11-27 (spike, ticket 12), from the Episode 3 save state, the files and the code in Ghidra. **Confirmed** and **lead** as in Models. Addresses are the JP disc's unless named. Every **confirmed** below is one of the byte comparisons in the table under "Where it is on the disc"; `tools/sprite_probe.py` repeats each of them and the search of the disc's files, and writes the PNGs. Points that rest on reading the code in Ghidra are leads, named with the code they rest on; the Ghidra decompilations are in `extracted/sprite-spike/` (git-ignored).
+
+The answer in short: the reticle is four 24-pixel sprites in `COMMON.CGB`, colour mode 1 with their own colour tables in the same file, stored plain, and listed as eight frame records in `1ST_READ.PRG`. No `.MDB` record names them, which is why they were not among the decoded textures. The lock-on marker is a separate 24x24 sprite in `COMMON.CGB`, with its command words in `1ST_READ.PRG`'s code.
+
+### The reticle on screen
+
+- The state's VDP1 command list (walked from VRAM 0) has a system clip of 352x224 and local coordinates (175, 111) when the reticle is drawn. The reticle is the command at VRAM 0x9A0: a scaled sprite (CMDCTRL 0x1001), CMDPMOD 0x148C, 24x22, drawn at screen x 165 to 189, y 65 to 87, the ring near the centre of `preview.png`. Its pixels are at VRAM 0x149C0, its colour table at 0x15420, its Gouraud table at 0x7FDD0.
+- CMDPMOD 0x148C: colour mode 1 (16 colours through a table), index 0 transparent (bit 0x40 clear), end codes off (0x80), user clipping on (0x400), Gouraud shading (low bits 4), high-speed shrink (0x1000). From the VDP1 manual.
+
+### Where it is on the disc
+
+| What | Where (JP) | PAL | State |
+|------|------------|-----|-------|
+| `COMMON.CGB`, whole file (0x5840 bytes) | VDP1 VRAM 0x10000 | same file | Confirmed: the file equals the state's VRAM from 0x10000, byte for byte. Lead: the literal 0x25C10000 at 1ST_READ file offset 0x3BC40, not traced |
+| Reticle frame 0 pixels, 24x22, 4 bits a pixel (0x108 bytes) | `COMMON.CGB` 0x49C0 | same | Confirmed: equal to the state's VRAM 0x149C0 |
+| Its colour table, 16 RGB555 words | `COMMON.CGB` 0x5420 | same | Confirmed: equal to the state's VRAM 0x15420 |
+| Frame list, 8 records of 28 bytes | `1ST_READ.PRG` 0x58C9C to 0x58D7B | 0x58D1C | Confirmed: the state's command words (CMDCTRL, CMDPMOD, CMDCOLR, CMDSRCA, CMDSIZE) equal the first record's |
+| Four Gouraud tables, 4 RGB555 words each | `1ST_READ.PRG` 0x58C7C, just before the list | 0x58CFC | Confirmed: the state's table at VRAM 0x7FDD0 equals the third (0x58C8C) |
+
+- `COMMON.CGB` is byte for byte the same on MK-81022 V1.000 (as Models' "On the PAL disc" says), so the pixels and colours are at the same offsets. In `1ST_READ.PRG` the list and the Gouraud tables are 0x80 bytes later on PAL. `sprite_probe.py` finds the list by its shape, not by offset, and finds one list on each disc.
+- Packing: none. The pixels are stored plain, so the floor's LZ77 is not involved.
+- Confirmed: a search of every file on each disc finds the reticle's pixels (0x108 bytes) and its colour table (0x20 bytes) only in `COMMON.CGB`, at 0x49C0 and 0x5420.
+
+### The frame list
+
+- A record is 28 bytes, big-endian: a flag word (0x0001, or 0x0101 on the last: 0x0100 ends the list), then CMDCTRL, CMDPMOD, CMDSRCA, CMDSIZE, CMDCOLR (note the order: not VDP1's), then four 20.12 longs: width, height, x offset, y offset. Confirmed for the first record's five words, which equal the state's command (CMDCTRL, CMDPMOD, CMDCOLR, CMDSRCA, CMDSIZE). The rest is a lead from code: 0x0603CADC copies the words into a VDP1 command in that order, and 0x0603CB98 places corner A at the projected point plus the offsets (y upwards) and corner C width and height on; the state's corners (-10, -46) and (14, -24) fit offsets -10 and 11 and 24x22 (checked by hand, not by the probe).
+- The eight records are four sprites, then the same four in reverse:
+
+| Frame | `COMMON.CGB` pixels | Size | Colour table | Offsets |
+|-------|---------------------|------|--------------|---------|
+| 0 | 0x49C0 | 24x22 | 0x5420 | -10, 11 |
+| 1 | 0x4AE0 | 24x17 | 0x5420 | -9, 9 |
+| 2 | 0x4BC0 | 24x22 | 0x5820 | -10, 11 |
+| 3 | 0x4CE0 | 24x24 | 0x5720 | -11, 12 |
+
+- By eye (`sprite_probe.py`'s PNGs): frame 0 is a white ring of four arcs, the ring in `preview.png`; frames 1 to 3 the same ring turning pink, orange and red. Only frame 0 is in the state, so only frame 0 is compared; frames 1 to 3 are decoded from the disc only.
+- Which frame shows. Lead, from the code (0x0603CA28, the reticle's update, reached through the table entry at 0x06060C6C): the frame index (object + 0x19) is 0 at rest; while 0x06018676 returns 1 it steps up one an update to 3 and stays; when it returns 0 it steps back down to 0. 0x06018676 tests bit 3 of an input word; lead that this is the lock-on (fire) button held. Only records 0 to 3 are read (index times 28); lead that records 4 to 7 are unused. In the state the object (0x060E0090) is at frame 0 (read from work RAM by hand, not by the probe).
+- The Gouraud table. Confirmed: the state's table equals the third of the four. Lead, from the code (0x0603CADC): the draw takes table `counter & 3` from 0x06060C7C (file 0x58C7C) and the counter (object + 0x24) rises each draw, so the four tables, which are the same three colours turned one corner each time, make a sheen that goes round the ring. By the VDP1 rule (add `word - 16` per channel, as in Shading), 0x8705 tints green and 0x8318 yellow, which is the yellow-green of the ring in `preview.png` (by eye). The tint is not in the sprite.
+- When the byte at 0x06073381 is 4, the update draws the reticle eight more times, at offsets of 48 pixels in a 3x3 grid (a table at 0x0605F618). Lead: some special mode; not seen in the state, where the byte is 0.
+
+### The lock-on marker
+
+All lead: the save state has no target locked, so nothing here is compared with the screen.
+
+- A separate sprite. 0x06015964 builds a scaled sprite command from the literal pool at 1ST_READ file offset 0xDB62 (PAL 0xDBA2): CMDCTRL 0x1001, CMDPMOD 0x048C (mode 1, index 0 transparent, Gouraud), CMDCOLR 0x2AEC, CMDSRCA 0x27E8, CMDSIZE 0x0318. That is `COMMON.CGB` 0x3F40, 24x24, colour table at 0x5760 (no `.MDB` record names either: the colour table lies in 0x5760 to 0x583F, which `COMMON.MDB`'s records leave unused, as does the reticle's frame 2 table at 0x5820). By eye, a grey ring of two arcs with arrow heads.
+- It is drawn at a projected 3D point, at a size from a table at 0x0605EB98 (eight half-sizes, so 2x0 growing to 52x38 and settling at 24x18), with all four Gouraud words one colour from 0x0605EBCC (dark to white) or, when a flag byte is set, 0x0605EBDC (dark to red).
+- 0x06015B06 draws it with a step count: steps 0 to 9 also draw a box (a polyline, CMDCTRL 0x1005, colours from 0x0605EBB8) that closes in from the screen's edges onto the point (0x060157E8, scales 0.1 to 1.0 from 0x0605EB70); from step 8 the marker keeps step 7's size.
+- Lead that this is the lock-on marker: its caller, 0x06015508, is an object that follows a target's position (target + 0x34 indexes a 0x5C-byte table), counts down a timer each update, and on ending sets target + 0x3A to 0xFF and counts down target + 0x3C, as a lock count would be.
+- The homing lasers are other objects (handlers 0x0603B2C8, 0x0603B420, 0x0603C488, tables at 0x06060A00 to 0x06060BCF), drawn with Gouraud colour tables, not sprites. Not followed further.
+
+### Ruled out
+
+- The reticle in an `.MDB` record or among the decoded `COMMON`, `E03CMN` and other textures: no `.MDB` record names it. `COMMON.MDB`'s records use `COMMON.CGB` up to 0x21E0, from 0x53C0 to 0x575F and nothing after; the reticle's and the marker's pixels lie in 0x21E0 to 0x53BF.
+- `EPISODE3.PRG`'s packed region: not needed, the bytes were found plain.
+- The radar: the other HUD sprites near the top right of the state (VRAM commands 0x940, a 64x64 mesh-shaded fan, and 0x960, a 24x24 dragon) are the radar, from literal pools at 1ST_READ 0x1F6E8 and 0x1FA7C. Not the lock-on marker.
+
+### Not known
+
+- Which button bit 3 is, and what mode 4 is.
+- The lock-on marker on screen: needs a save state with a target locked, then `sprite_probe.py` can compare it as it does the reticle.
+
 ## Save states
 
 - Mednafen stores RAM, VRAM and CRAM as host-endian 16-bit words. Swap bytes in pairs to get Saturn order.
@@ -356,3 +419,4 @@ LZ77, read from the unpacker's code and confirmed by the comparisons above:
 2. Port the planes' unpacking to the decoding library (story 3.4), using `tools/plane_probe.py` as the reference.
 3. Trace the VDP2 register set-up lists (0x52B58 onward) if story 3.4 needs the plane settings from the disc rather than as constants.
 4. Disassemble the Episode 3 region, then trace the code that reads `EPISODE3.DAT`.
+5. Confirm the lock-on marker against a save state with a target locked (the reticle's frames 1 to 3 should show in it too), with `tools/sprite_probe.py`.
