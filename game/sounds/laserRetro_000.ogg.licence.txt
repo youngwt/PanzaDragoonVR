@@ -1,0 +1,16 @@
+laserRetro_000.ogg: the built-in gunshot, the placeholder for the asset ID rider.gun_shot.
+
+The one placeholder the game ships that is not the author's own making (author, 2026-11-27).
+Nothing in it comes from the disc.
+
+File:     laserRetro_000.ogg, unchanged (Audio/laserRetro_000.ogg in the pack)
+Pack:     Sci-Fi Sounds 1.0, by Kenney (www.kenney.nl), created 11-10-2020
+Source:   https://kenney.nl/assets/sci-fi-sounds
+          downloaded from Kenney's own upload of the same pack,
+          https://opengameart.org/content/sci-fi-sounds (sci-fi_sounds.zip)
+Licence:  Creative Commons Zero, CC0 1.0 Universal
+          https://creativecommons.org/publicdomain/zero/1.0/
+SHA-256:  2a203a007d24cc7e607eb8bec1d86bedba7f551911217ce2c4c1f31393aed32c
+
+The pack's License.txt says: "This content is free to use in personal, educational and
+commercial projects. Support us by crediting Kenney or www.kenney.nl (this is not mandatory)".

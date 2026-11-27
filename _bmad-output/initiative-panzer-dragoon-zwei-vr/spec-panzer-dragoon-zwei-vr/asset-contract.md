@@ -6,7 +6,7 @@ Extraction and the game's loader share nothing except a folder of files and the 
 
 The game always runs, with or without the folder.
 
-- For every asset ID it uses, the game has a built-in placeholder of the author's own making: plain images, grey cubes, a grey dragon of boxes. Placeholders contain nothing from the disc.
+- For every asset ID it uses, the game has a built-in placeholder of the author's own making: plain images, grey cubes, a grey dragon of boxes. The one exception is the gunshot, an off-the-shelf CC0 sound from Kenney's Sci-Fi Sounds pack, its source and licence noted beside it in `game/sounds/` (author, 2026-11-27). Placeholders contain nothing from the disc.
 - When the folder supplies a valid asset for an ID, the game uses it in place of the placeholder.
 - When the folder is empty or absent, the game runs entirely on placeholders and says so.
 
@@ -406,5 +406,5 @@ Ranges include their ends, and are narrow enough that each allowed value gives a
 ## Not in the contract
 
 - **Tuning values in the manifest.** Floor depth, canopy height and scroll speed belong to the game. They are set in `tuning.json` (see Tuning), which the manifest does not list and `format` does not cover; only development mode's tuning list changes them in the headset (see Tuning).
-- **Copyrighted files in the repository or the app.** Nothing the tool writes is committed or packed into the APK. The built-in placeholders are the author's own work.
+- **Copyrighted files in the repository or the app.** Nothing the tool writes is committed or packed into the APK. The built-in placeholders are the author's own work, but for the CC0 gunshot (see Placeholders and replacement).
 - **How the game reaches the folder from Godot.** Story 1.4 settled that, in `game/AssetFolder.cs`; the contract fixes only the location.
