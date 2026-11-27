@@ -136,3 +136,4 @@ The laser's curve is a quadratic Bézier, recomputed each frame so it follows th
 
 **Manual checks (if no CLI):**
 - Headset (the author): a tap fires one bolt; holding and sweeping locks up to four cubes, each ringed; releasing sends four lasers that destroy them; 90 Hz; the milestone 6 clip recorded.
+- 2026-11-27, the author in the headset (`83a4bcd`): "that looked fucking brilliant", on the tap, the hold and lock, and the volley of lasers. The log read `PDZ-FPS target=90 avg=90.0` throughout the play before the headset was taken off (one reading of 90.1, none lower). Not yet confirmed: the milestone 6 clip.
