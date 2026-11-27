@@ -16,8 +16,8 @@ namespace PanzaDragoonVR;
 /// extracted behind the scene, its progress on the same board, and the folder is read again when it ends.
 /// The floor and canopy scroll past as though the player were flying forwards, placed and paced by the
 /// asset folder's <c>tuning.json</c> or the built-in values. In VR, a reticle shows where the left controller aims,
-/// and turns orange-red over a cube, and holding the left controller's top trigger fires bolts along the same ray
-/// that destroy the cubes they reach.
+/// and turns orange-red over a cube, and each press of the left controller's top trigger fires a bolt along the same ray
+/// that destroys the cube it reaches.
 /// This file holds the scene and its assets; the other jobs are in the <c>Main.*.cs</c> files beside it:
 /// extraction, the board, the OpenXR session, the refresh rate, the scroll, the tuning, the development
 /// mode's tuning list, the reticle and the shots.

@@ -90,6 +90,8 @@ context:
 
 ## Plan Change Log
 
+- 2026-11-27, decision (author): a press of the top trigger fires one bolt and holding fires no more, in place of the Always's "8 shots a second while held", so the bolts do not destroy the cubes being locked now that holding the same trigger locks them, Rez style (5.7, `story-a-held-button-locks-four-cubes-and-releases-homing-lasers-plan.md`, which also moves lock-on from X to this trigger). Rapid shots are as fast as the player presses. `RapidFire.ShotsPerSecond` and the repeat are gone and `RapidFire.Trigger` takes no time; bolts, range, hits and pool are unchanged. Its own commit.
+
 ## Review Triage Log
 
 Quick lens, one pass: 1 low patched; 2 low rejected; 1 not a code finding.

@@ -37,7 +37,6 @@ public sealed class RapidFireTests
     [Fact]
     public void BuiltInValues_AreTheEpics()
     {
-        Assert.Equal(8, RapidFire.ShotsPerSecond);
         Assert.Equal(60f, RapidFire.BoltSpeed);
         Assert.Equal(20f, RapidFire.Range);
         Assert.Equal(0.5f, RapidFire.HitRadius);
@@ -48,64 +47,45 @@ public sealed class RapidFireTests
     {
         var fire = new RapidFire();
 
-        Assert.Equal(0, fire.Trigger(false, Frame));
-        Assert.Equal(1, fire.Trigger(true, Frame));
+        Assert.Equal(0, fire.Trigger(false));
+        Assert.Equal(1, fire.Trigger(true));
     }
 
     [Fact]
-    public void HeldForASecond_FiresEightOrNineEvenlySpaced()
+    public void HeldForASecond_FiresOnlyThePressShot()
     {
         var fire = new RapidFire();
-        var times = new List<double>();
+        int shots = 0;
         for (int frame = 0; frame <= 90; frame++)
         {
-            int shots = fire.Trigger(true, Frame);
-            Assert.InRange(shots, 0, 1);
-            if (shots == 1)
-            {
-                times.Add(frame * Frame);
-            }
+            shots += fire.Trigger(true);
         }
 
-        Assert.InRange(times.Count, 8, 9);
-        Assert.Equal(0, times[0]);
-        for (int i = 1; i < times.Count; i++)
-        {
-            // Each a frame at most from the even 1/8 s spacing.
-            Assert.InRange(times[i] - i / RapidFire.ShotsPerSecond, -Frame - 1e-9, Frame + 1e-9);
-        }
+        Assert.Equal(1, shots);
     }
 
     [Fact]
-    public void HeldAtTheShotRate_FiresOneEachFrame()
+    public void ReleasedAndPressedAgain_FiresAtEachPress()
     {
         var fire = new RapidFire();
-        Assert.Equal(1, fire.Trigger(true, 0.125));
-        for (int i = 0; i < 8; i++)
-        {
-            Assert.Equal(1, fire.Trigger(true, 0.125));
-        }
-    }
+        Assert.Equal(1, fire.Trigger(true));
 
-    [Fact]
-    public void ReleasedAndPressedSoon_FiresAtTheNewPress()
-    {
-        var fire = new RapidFire();
-        Assert.Equal(1, fire.Trigger(true, Frame));
-
-        Assert.Equal(0, fire.Trigger(false, 0.05));
-        Assert.Equal(1, fire.Trigger(true, Frame));
+        Assert.Equal(0, fire.Trigger(false));
+        Assert.Equal(1, fire.Trigger(true));
+        Assert.Equal(0, fire.Trigger(true));
+        Assert.Equal(0, fire.Trigger(false));
+        Assert.Equal(1, fire.Trigger(true));
     }
 
     [Fact]
     public void Released_FiresNothing()
     {
         var fire = new RapidFire();
-        fire.Trigger(true, Frame);
+        fire.Trigger(true);
 
         for (int frame = 0; frame < 90; frame++)
         {
-            Assert.Equal(0, fire.Trigger(false, Frame));
+            Assert.Equal(0, fire.Trigger(false));
         }
     }
 

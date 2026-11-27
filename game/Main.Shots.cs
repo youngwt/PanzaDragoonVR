@@ -5,9 +5,9 @@ using PanzaDragoonVR.Logic;
 namespace PanzaDragoonVR;
 
 /// <summary>
-/// The gun's shots, in VR only: while the left controller's top (index) trigger is held, <see cref="RapidFire"/> fires
-/// bolts from the left controller's aim point along the held gun's barrel, the reticle's ray, and each cube a bolt
-/// reaches is destroyed. The bolts are drawn from a fixed pool of bright unlit sticks, the author's own shapes.
+/// The gun's shots, in VR only: each press of the left controller's top (index) trigger has <see cref="RapidFire"/>
+/// fire one bolt from the left controller's aim point along the held gun's barrel, the reticle's ray, and each cube a
+/// bolt reaches is destroyed. The bolts are drawn from a fixed pool of bright unlit sticks, the author's own shapes.
 /// </summary>
 public partial class Main
 {
@@ -54,7 +54,7 @@ public partial class Main
 
     /// <summary>
     /// One frame of the shots: the trigger read, while the session has the focus and the left controller is tracked;
-    /// the shots due fired along the reticle's ray; every bolt moved on, the cubes they reach destroyed; the pool drawn.
+    /// a press's shot fired along the reticle's ray; every bolt moved on, the cubes they reach destroyed; the pool drawn.
     /// </summary>
     private void DriveShots(double delta)
     {
@@ -68,7 +68,7 @@ public partial class Main
         bool held = _openXr?.GetSessionState() == OpenXRInterface.SessionState.Focused
             && hand.GetIsActive() && hand.GetHasTrackingData()
             && hand.IsButtonPressed("trigger_click");
-        int due = _shots.Trigger(held, delta);
+        int due = _shots.Trigger(held);
         if (due > 0)
         {
             Vector3 origin = hand.GlobalTransform.Origin;

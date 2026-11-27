@@ -17,18 +17,15 @@ public readonly record struct Bolt(ReticlePoint Origin, ReticlePoint Direction, 
 }
 
 /// <summary>
-/// The gun's rapid fire: when the trigger asks for shots, and the bolts those shots send out. A press fires at once
-/// and holding fires on at <see cref="ShotsPerSecond"/>; each bolt flies straight at <see cref="BoltSpeed"/>, is spent
-/// <see cref="Range"/> from where it was fired, and the first present cube its path passes within
-/// <see cref="HitRadius"/> of is destroyed and spends it. At most <see cref="MaxBolts"/> fly at once. The values are
+/// The gun's rapid fire: when the trigger asks for shots, and the bolts those shots send out. Each press fires one
+/// shot at once and holding fires no more, so shots come as fast as the player presses; each bolt flies straight at
+/// <see cref="BoltSpeed"/>, is spent <see cref="Range"/> from where it was fired, and the first present cube its path
+/// passes within <see cref="HitRadius"/> of is destroyed and spends it. At most <see cref="MaxBolts"/> fly at once. The values are
 /// built in, not tuning settings. Engine-free, so it is tested on the PC; the game reads the trigger and the aim,
 /// feeds it the cubes each frame, destroys the cubes it reports and draws the bolts.
 /// </summary>
 public sealed class RapidFire
 {
-    /// <summary>Shots a second while the trigger is held, the first on the press itself.</summary>
-    public const double ShotsPerSecond = 8;
-
     /// <summary>How fast a bolt flies, in metres a second.</summary>
     public const float BoltSpeed = 60f;
 
@@ -44,12 +41,9 @@ public sealed class RapidFire
     /// <summary>The most bolts in flight at once: the game's pool. A shot fired with this many flying is dropped.</summary>
     public const int MaxBolts = 8;
 
-    private const double Interval = 1 / ShotsPerSecond;
-
     private readonly Bolt[] _bolts = new Bolt[MaxBolts];
     private int _count;
     private bool _held;
-    private double _untilNext;
 
     /// <summary>How many bolts are in flight.</summary>
     public int Count => _count;
@@ -66,34 +60,14 @@ public sealed class RapidFire
     }
 
     /// <summary>
-    /// One frame of the trigger, <paramref name="seconds"/> long, held or not at its end: how many shots are due.
-    /// One at the press, then one each <c>1 / ShotsPerSecond</c> seconds while it stays held. Released, it fires
-    /// nothing and the next press fires at once.
+    /// One frame of the trigger, held or not at its end: how many shots are due. One on the frame it is pressed, none
+    /// while it stays held; released, it fires nothing and the next press fires at once.
     /// </summary>
-    public int Trigger(bool held, double seconds)
+    public int Trigger(bool held)
     {
-        if (!held)
-        {
-            _held = false;
-            return 0;
-        }
-
-        if (!_held)
-        {
-            _held = true;
-            _untilNext = Interval;
-            return 1;
-        }
-
-        int shots = 0;
-        _untilNext -= Math.Max(0, seconds);
-        while (_untilNext <= 1e-9)
-        {
-            shots++;
-            _untilNext += Interval;
-        }
-
-        return shots;
+        bool pressed = held && !_held;
+        _held = held;
+        return pressed ? 1 : 0;
     }
 
     /// <summary>
