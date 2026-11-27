@@ -82,7 +82,7 @@ public sealed class AssetRulesTests
         foreach (JsonElement item in manifest.RootElement.GetProperty("assets").EnumerateArray())
         {
             if (Text(item, "id") is string id && Text(item, "kind") is string kind &&
-                kind is AssetManifest.ImageKind or AssetManifest.ModelKind)
+                kind is AssetManifest.ImageKind or AssetManifest.ModelKind or AssetManifest.SoundKind)
             {
                 lookups.Add(read.Find(id, kind));
             }

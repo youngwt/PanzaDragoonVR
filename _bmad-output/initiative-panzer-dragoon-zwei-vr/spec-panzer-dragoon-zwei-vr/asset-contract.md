@@ -27,13 +27,14 @@ files/                 the asset folder (the output folder's contents on the PC)
   manifest.json        required whenever the folder holds assets; at the top level
   images/              suggested, not required
   models/              suggested, not required
+  sounds/              suggested, not required
   disc/                the player's disc image, read by extraction on the headset; see Extraction
   development          an empty marker file: development mode; see Extraction
   tuning.json          optional: the scene's tuning; see Tuning
 ```
 
 - There is one `manifest.json`, at the top level.
-- The game asks for nine IDs so far: the images `e03.floor` and `e03.canopy`, the images `hud.reticle_0` to `hud.reticle_3` and the models `e03.flyer`, `dragon.ride` and `rider.gun`. Any it does not find shows its placeholder (see IDs).
+- The game asks for ten IDs so far: the images `e03.floor` and `e03.canopy`, the images `hud.reticle_0` to `hud.reticle_3`, the models `e03.flyer`, `dragon.ride` and `rider.gun`, and the sound `rider.gun_shot`. Any it does not find uses its placeholder (see IDs).
 - Everything else is the tool's choice. The game finds assets only through the manifest and must not assume any file name or subfolder for them. The only fixed names besides `manifest.json` are `disc/` and `development`, which Extraction defines, and `tuning.json`, which Tuning defines. The manifest does not list `tuning.json`.
 - Files in the folder that the manifest does not list are ignored.
 
@@ -99,7 +100,7 @@ files/                 the asset folder (the output folder's contents on the PC)
 |--------|----------|
 | `e03.` | Episode 3, such as `e03.floor` and `e03.canopy`, and its enemies, such as `e03.flyer`. |
 | `dragon.` | The dragon, such as `dragon.ride`, the dragon the player rides, and the extracted forms, `dragon.form01` to `dragon.form10`. |
-| `rider.` | The rider, such as `rider.gun`, the gun the player holds in the left hand. |
+| `rider.` | The rider, such as `rider.gun`, the gun the player holds in the left hand, and `rider.gun_shot`, the sound of its shot. |
 | `hud.` | The player's sights and screen furniture, such as `hud.reticle_0` to `hud.reticle_3`, the aiming reticle's four frames. |
 
 - The table lists the prefixes in use. A new one is added here when it is first needed.
@@ -107,6 +108,7 @@ files/                 the asset folder (the output folder's contents on the PC)
 - The grey cube is the placeholder for `e03.flyer`, a model: the Episode 3 flying enemy. Six of them corkscrew round the player as targets; when the folder supplies the model, each carries its own copy of it in place of the grey cube. As with the ground and sky, there is no separate test ID.
 - The grey placeholder dragon, of the author's own boxes with a paler head, is the placeholder for `dragon.ride`, a model: the dragon the player sits on. The game holds it fixed under the player at a built-in seat, the top of its back 0.4 m above the play area's floor and directly below the head, placed when the head is first tracked and again after a recentre, and not following the head between. The game uses OpenXR's local floor space, so a recentre also turns the way of flight to where the head faces. A model's origin is put at that seat (see Models). The tuning file's `seat_forward`, `seat_height` and `dragon_scale` adjust this (see Tuning). There is no separate test ID.
 - The grey placeholder gun, of the author's own boxes with a paler muzzle, is the placeholder for `rider.gun`, a model: the rider's gun, held in the left hand. The game puts a model's origin at the left controller's aim point, so the gun goes with the controller, pointing along the aim at the reticle (see Models). It has no tuning setting. There is no separate test ID.
+- The built-in shot, `laserRetro_000.ogg` from Kenney's Sci-Fi Sounds pack (CC0, the one placeholder not of the author's own making; see Placeholders and replacement), is the placeholder for `rider.gun_shot`, a sound: the gun's shot. Each bolt the gun fires plays it once, in 3D from the gun in the left hand, so it moves with the hand; up to four shots sound at once, and a bolt the game drops because too many are in flight makes no sound. A sound the folder supplies plays in its place the same way, once, with any loop points in the file ignored. The lock-on's lasers make no sound. It has no volume or other tuning setting. There is no separate test ID.
 - The ring the game draws, white with a dark band and turning orange-red over a cube, is the placeholder for `hud.reticle_0` to `hud.reticle_3`, images: the aiming reticle's four frames, used as a set. With all four supplied, the game draws them as the reticle on the drawn ring's quad, at its size and place, each frame as wide as the ring, keeping its own aspect and centred where the ring was. Frame 0 shows at rest, tinted orange-red over a cube; while the trigger is held past the lock-on's hold, the reticle steps up through frames 1 to 3, one each 1/30 s, untinted, and back down after the release; each lock mark shows frame 3, untinted. With any of the four missing or with a problem, all four show the drawn ring, which does not step, its lock marks the same ring in orange-red. A frame missing for a reason other than not being listed gets the usual line of the table under What the game does at launch. There is no separate test ID and no tuning setting.
 - An ID is a promise. Once the game asks for an ID, the tool keeps writing it. The file behind it may move or be renamed freely.
 
@@ -178,6 +180,9 @@ The extractor writes the aiming reticle's four frames, colour mode 1 sprites in 
 |------|-------------|
 | `image` | PNG, 8 bits per channel, RGB or RGBA. |
 | `model` | Binary glTF 2.0 (`.glb`), one self-contained file with its textures inside it. See Models. |
+| `sound` | WAV (`.wav`): a RIFF/WAVE file of uncompressed PCM (format 1), 8 or 16 bits, mono or stereo, 8000 to 48000 Hz, with a `fmt ` chunk of at least 16 bytes and a `data` chunk. Other chunks are passed over. |
+
+A file of the `image` or `sound` kind outside its format is an unreadable image or sound (see What the game does at launch). The checks, in order, and their words are those of `tools/manifest.py` (`png_problem`, `wav_problem`) and `game/Logic/` (`AssetManifest.PngProblem`, `AssetManifest.WavProblem`), held together by the shared cases in `tests/fixtures/asset-rules/`.
 
 ## Extraction
 
@@ -332,6 +337,7 @@ The game checks the folder before showing the scene. It never refuses to run: an
 | A listed file is absent, or the path is not a file | Missing, with its ID and path. | The placeholder for that ID. |
 | A listed file's size differs from `bytes` | Incomplete or changed, with its ID and path. | The placeholder for that ID. |
 | The game needs an ID whose entry has a kind it does not know or does not expect | Wrong kind, with the ID and the kind found. | The placeholder for that ID. |
+| A listed image or sound is not in its kind's format (see Kinds), or passes that check but the game cannot decode it | Unreadable image or unreadable sound, with its ID, path and the reason. | The placeholder for that ID. |
 | The game needs an ID the manifest does not list | Nothing. This is the normal state before the tool supports that asset. | The placeholder for that ID. |
 | The manifest lists an ID the game does not use | Nothing. | Nothing. |
 

@@ -22,8 +22,8 @@ GENERATOR = "write_manifest.py 0.1"
 NO_ASSETS = "%s: lists no assets" % MANIFEST_NAME
 
 # Extension to kind. See Kinds in the contract.
-KINDS = {".png": "image", ".glb": "model"}
-SUPPORTED = "supported kinds are .png (image) and .glb (model)"
+KINDS = {".png": "image", ".glb": "model", ".wav": "sound"}
+SUPPORTED = "supported kinds are .png (image), .glb (model) and .wav (sound)"
 
 ID_RULE = "an ID is lowercase letters, digits and underscores in levels separated by single dots"
 _ID = re.compile(r"[a-z0-9_]+(\.[a-z0-9_]+)*")
@@ -89,10 +89,54 @@ def png_problem(head):
     return None
 
 
+def wav_problem(data):
+    """Why a file's bytes are not a WAV in the contract's subset, or None. As the game words it
+    (AssetManifest.WavProblem): RIFF/WAVE, uncompressed PCM, 8 or 16 bits, mono or stereo,
+    8000 to 48000 Hz, with a data chunk."""
+    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        return "not a WAV file"
+    fmt = None
+    has_data = False
+    at = 12
+    while len(data) - at >= 8:
+        tag = data[at:at + 4]
+        size = struct.unpack_from("<I", data, at + 4)[0]
+        body = at + 8
+        if size > len(data) - body:
+            return "a chunk runs past the end of the file"
+        if tag == b"fmt " and fmt is None:
+            fmt = data[body:body + size]
+        elif tag == b"data":
+            has_data = True
+        at = body + size + (size & 1)
+    if fmt is None:
+        return "it has no fmt chunk"
+    if len(fmt) < 16:
+        return "its fmt chunk is shorter than 16 bytes"
+    form, channels, rate = struct.unpack_from("<HHI", fmt, 0)
+    bits = struct.unpack_from("<H", fmt, 14)[0]
+    if form != 1:
+        return "a WAV of format %d; it must be uncompressed PCM (format 1)" % form
+    if channels not in (1, 2):
+        return "a WAV of %d channels; it must be mono or stereo" % channels
+    if bits not in (8, 16):
+        return "a %d-bit WAV; it must be 8 or 16 bits" % bits
+    if not 8000 <= rate <= 48000:
+        return "a WAV of %d Hz; it must be 8000 to 48000 Hz" % rate
+    if not has_data:
+        return "it has no data chunk"
+    return None
+
+
 def contents_problem(file_path, kind):
     """Why the file cannot be used as `kind`, as the game's launch report words it after
     "<id>: <path>: ", or None. A model is checked by the contract's invalid-model table
-    (glb_problem); an image by its PNG header. Other kinds are not checked."""
+    (glb_problem); an image by its PNG header; a sound by the WAV subset (wav_problem).
+    Other kinds are not checked."""
+    if kind == "sound":
+        with open(file_path, "rb") as f:
+            reason = wav_problem(f.read())
+        return None if reason is None else "unreadable sound: %s" % reason
     if kind == "image":
         with open(file_path, "rb") as f:
             reason = png_problem(f.read(26))
@@ -314,7 +358,7 @@ def scan(folder):
                 continue
             stem, extension = os.path.splitext(name)
             if extension not in KINDS:
-                skipped.append((path, "not a .png or .glb file"))
+                skipped.append((path, "not a .png, .glb or .wav file"))
             elif id_problem(stem):
                 skipped.append((path, "its name is not a valid ID"))
             else:

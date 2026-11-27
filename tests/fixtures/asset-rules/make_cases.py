@@ -34,6 +34,7 @@ import make_test_model  # noqa: E402
 
 FLOOR, CANOPY, FLYER = "e03.floor", "e03.canopy", "e03.flyer"
 FLOOR_PATH, CANOPY_PATH, FLYER_PATH = "images/e03.floor.png", "images/e03.canopy.png", "models/e03.flyer.glb"
+GUN_SHOT, GUN_SHOT_PATH = "rider.gun_shot", "sounds/rider.gun_shot.wav"
 NOT_JSON = "manifest.json: is not valid JSON"
 ID_RULE = "an ID is lowercase letters, digits and underscores in levels separated by single dots"
 
@@ -49,6 +50,22 @@ def png(depth=8, colour=6, size=2):
     if colour == 3:
         body += chunk(b"PLTE", bytes(range(3 * size)))
     return b"\x89PNG\r\n\x1a\n" + body + chunk(b"IDAT", zlib.compress(row * size, 9)) + chunk(b"IEND", b"")
+
+
+def wav(form=1, channels=1, rate=44100, bits=16, frames=8, fmt_size=16, data=True, fmt=True, extra=b""):
+    """A small WAV: a RIFF/WAVE header, a fmt chunk of the given fields and a data chunk of
+    `frames` frames of a made-up ramp. `extra` is put between the two chunks."""
+    def chunk(tag, body):
+        return tag + struct.pack("<I", len(body)) + body + b"\x00" * (len(body) & 1)
+    align = channels * bits // 8
+    fields = struct.pack("<HHIIHH", form, channels, rate, rate * align, align, bits)
+    body = b"WAVE"
+    if fmt:
+        body += chunk(b"fmt ", (fields + b"\x00" * 16)[:fmt_size])
+    body += extra
+    if data:
+        body += chunk(b"data", bytes(i % 251 for i in range(frames * align)))
+    return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
 def glb(gltf, binary=b"", version=2, length_change=0):
@@ -102,6 +119,10 @@ def one_file(file_path, data, kind="image", asset_id=FLOOR, **changes):
 
 def model_case(data):
     return one_file(FLYER_PATH, data, kind="model", asset_id=FLYER)
+
+
+def sound_case(data, **changes):
+    return one_file(GUN_SHOT_PATH, data, kind="sound", asset_id=GUN_SHOT, **changes)
 
 
 def nested(levels):
@@ -165,6 +186,36 @@ def cases():
          [where + "unreadable model: glTF version '1.0'; it must be 2.0"])
     case("model-not-a-glb", model_case(b"not a model, only some text"),
          [where + "unreadable model: not a .glb file: no glTF header"])
+
+    # Sounds: the contract's WAV subset, and the rules every kind has.
+    where = "%s: %s: " % (GUN_SHOT, GUN_SHOT_PATH)
+    case("sound-16-bit-mono", sound_case(wav(extra=b"LIST" + struct.pack("<I", 3) + b"abc\x00")))
+    case("sound-8-bit-stereo-8000-hz", sound_case(wav(channels=2, bits=8, rate=8000)))
+    case("sound-48000-hz", sound_case(wav(rate=48000)))
+    case("sound-not-a-wav", sound_case(b"OggS, not a WAV at all, padded out"),
+         [where + "unreadable sound: not a WAV file"])
+    case("sound-float", sound_case(wav(form=3, bits=32)),
+         [where + "unreadable sound: a WAV of format 3; it must be uncompressed PCM (format 1)"])
+    case("sound-24-bit", sound_case(wav(bits=24)),
+         [where + "unreadable sound: a 24-bit WAV; it must be 8 or 16 bits"])
+    case("sound-6-channels", sound_case(wav(channels=6)),
+         [where + "unreadable sound: a WAV of 6 channels; it must be mono or stereo"])
+    case("sound-96000-hz", sound_case(wav(rate=96000)),
+         [where + "unreadable sound: a WAV of 96000 Hz; it must be 8000 to 48000 Hz"])
+    case("sound-7999-hz", sound_case(wav(rate=7999)),
+         [where + "unreadable sound: a WAV of 7999 Hz; it must be 8000 to 48000 Hz"])
+    case("sound-no-data", sound_case(wav(data=False)),
+         [where + "unreadable sound: it has no data chunk"])
+    case("sound-no-fmt", sound_case(wav(fmt=False)),
+         [where + "unreadable sound: it has no fmt chunk"])
+    case("sound-short-fmt", sound_case(wav(fmt_size=14)),
+         [where + "unreadable sound: its fmt chunk is shorter than 16 bytes"])
+    case("sound-chunk-past-the-end", sound_case(wav()[:-4]),
+         [where + "unreadable sound: a chunk runs past the end of the file"])
+    case("sound-missing", {"files": {}, "manifest": document([entry(GUN_SHOT, GUN_SHOT_PATH, wav(), kind="sound")])},
+         [where + "missing"])
+    case("sound-wrong-size", sound_case(wav(), bytes=len(wav()) + 2),
+         [where + "incomplete or changed: the file is %d bytes, the manifest says %d" % (len(wav()), len(wav()) + 2)])
 
     # Manifests neither side can read.
     case("unreadable-nan", unreadable(with_bytes_value("NaN")))

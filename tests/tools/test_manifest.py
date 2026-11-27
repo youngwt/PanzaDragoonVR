@@ -44,6 +44,18 @@ def glb_of(gltf, binary=b""):
     return struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
 
 
+def wav_bytes(form=1, channels=1, rate=44100, bits=16, chunks=None):
+    """A WAV of the given fmt fields; `chunks` replaces the fmt and data chunks when given."""
+    def chunk(tag, body):
+        return tag + struct.pack("<I", len(body)) + body + b"\x00" * (len(body) & 1)
+    align = channels * bits // 8
+    if chunks is None:
+        chunks = [(b"fmt ", struct.pack("<HHIIHH", form, channels, rate, rate * align, align, bits)),
+                  (b"data", bytes(4 * align))]
+    body = b"WAVE" + b"".join(chunk(tag, data) for tag, data in chunks)
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
 def gltf(**changes):
     """A model the game accepts, with these top-level fields set."""
     document = {"asset": {"version": "2.0"}, "nodes": [{"mesh": 0}], "meshes": [{"primitives": []}]}
@@ -127,6 +139,8 @@ class Rules(unittest.TestCase):
     def test_kind_from_extension(self):
         self.assertEqual(manifest.kind_of("images/e03.floor.png"), "image")
         self.assertEqual(manifest.kind_of("models/e03.flyer.glb"), "model")
+        self.assertEqual(manifest.kind_of("sounds/rider.gun_shot.wav"), "sound")
+        self.assertIsNone(manifest.kind_of("sounds/rider.gun_shot.WAV"))
         self.assertIsNone(manifest.kind_of("notes.txt"))
         self.assertIsNone(manifest.kind_of("images/e03.floor.PNG"))
 
@@ -157,6 +171,19 @@ class Writing(FolderCase):
         self.put("models/e03.flyer.glb", make_test_model.build())
         self.assertEqual(self.run_command(self.folder)[0], 0)
         self.assertEqual(self.read_manifest()["assets"][0]["kind"], "model")
+
+    def test_sound_is_found(self):
+        self.put("sounds/rider.gun_shot.wav", wav_bytes())
+        self.assertEqual(self.run_command(self.folder)[0], 0)
+        self.assertEqual([(a["id"], a["kind"]) for a in self.read_manifest()["assets"]], [("rider.gun_shot", "sound")])
+
+    def test_sound_the_game_rejects(self):
+        self.put("sounds/rider.gun_shot.wav", wav_bytes(bits=24))
+        status, _, err = self.run_command(self.folder)
+        self.assertEqual(status, 1)
+        self.assertEqual(err.splitlines(), [
+            "write_manifest: error: rider.gun_shot: sounds/rider.gun_shot.wav: unreadable sound: "
+            "a 24-bit WAV; it must be 8 or 16 bits"])
 
     def test_explicit_pair(self):
         self.put("images/a.png", png_bytes())
@@ -300,10 +327,11 @@ class Writing(FolderCase):
 
     def test_unknown_kind_in_a_pair(self):
         self.two_images()
-        self.put("sounds/roar.wav", b"RIFF")
-        lines = self.assert_fails("dragon.roar=sounds/roar.wav", mentions=["sounds/roar.wav"])
+        self.put("sounds/roar.ogg", b"OggS")
+        lines = self.assert_fails("dragon.roar=sounds/roar.ogg", mentions=["sounds/roar.ogg"])
         self.assertIn(".png", lines[0])
         self.assertIn(".glb", lines[0])
+        self.assertIn(".wav", lines[0])
 
     def test_png_that_is_not_a_png(self):
         self.put("images/e03.floor.png", b"GIF89a, not a PNG at all, padded out a bit")
@@ -527,20 +555,20 @@ class Checking(FolderCase):
 
     def test_unknown_kind_is_a_notice_not_a_problem(self):
         document = self.read_manifest()
-        document["assets"][1]["kind"] = "sound"
+        document["assets"][1]["kind"] = "music"
         self.write_manifest(document)
         status, out, err = self.run_command("--check", self.folder)
         self.assertEqual(status, 0)
         self.assertIn("2 assets checked", out)
         lines = err.splitlines()
         self.assertEqual(len(lines), 1)
-        for text in ("notice", "e03.floor", "images/e03.floor.png", "unknown kind 'sound'"):
+        for text in ("notice", "e03.floor", "images/e03.floor.png", "unknown kind 'music'"):
             self.assertIn(text, lines[0])
         self.assertEqual(manifest.check(self.folder), [])
 
     def test_unknown_kind_still_has_its_file_checked(self):
         document = self.read_manifest()
-        document["assets"][1]["kind"] = "sound"
+        document["assets"][1]["kind"] = "music"
         self.write_manifest(document)
         size = os.path.getsize(os.path.join(self.folder, "images/e03.floor.png"))
         self.put("images/e03.floor.png", b"RIFF, and a different size")
@@ -555,7 +583,7 @@ class Checking(FolderCase):
             "e03.floor: images/e03.floor.png: wrong checksum: the file's sha256 differs from the manifest's"])
         os.unlink(os.path.join(self.folder, "images/e03.floor.png"))
         self.assertIn("missing", manifest.check(self.folder)[0])
-        document["assets"][1]["path"] = "../x.wav"
+        document["assets"][1]["path"] = "../x.ogg"
         self.write_manifest(document)
         self.assertIn("invalid path", manifest.check(self.folder)[0])
 
@@ -616,6 +644,54 @@ class Checking(FolderCase):
         status, _, err = self.run_command("--check")
         self.assertNotEqual(status, 0)
         self.assertIn("--check <folder>", err)
+
+
+class WavProblem(unittest.TestCase):
+    """The contract's WAV subset, as WavCheckTests.cs has it, in tools/manifest.py."""
+
+    def test_the_subset_is_usable(self):
+        for channels in (1, 2):
+            for bits in (8, 16):
+                for rate in (8000, 22050, 44100, 48000):
+                    self.assertIsNone(manifest.wav_problem(wav_bytes(channels=channels, bits=bits, rate=rate)))
+
+    def test_other_chunks_are_passed_over(self):
+        fmt = struct.pack("<HHIIHH", 1, 1, 44100, 88200, 2, 16)
+        chunks = [(b"LIST", b"odd"), (b"fmt ", fmt + b"\x00\x00"), (b"fact", b"1234"), (b"data", b"\x00" * 4)]
+        self.assertIsNone(manifest.wav_problem(wav_bytes(chunks=chunks)))
+
+    def test_not_a_wav(self):
+        for data in (b"", b"RIFF", b"RIFF\x04\x00\x00\x00AVI ", b"OggS" + bytes(40)):
+            self.assertEqual(manifest.wav_problem(data), "not a WAV file")
+
+    def test_outside_the_subset(self):
+        for wav, reason in (
+                (wav_bytes(form=3, bits=32), "a WAV of format 3; it must be uncompressed PCM (format 1)"),
+                (wav_bytes(form=0xFFFE), "a WAV of format 65534; it must be uncompressed PCM (format 1)"),
+                (wav_bytes(channels=6), "a WAV of 6 channels; it must be mono or stereo"),
+                (wav_bytes(channels=0, bits=16), "a WAV of 0 channels; it must be mono or stereo"),
+                (wav_bytes(bits=24), "a 24-bit WAV; it must be 8 or 16 bits"),
+                (wav_bytes(rate=96000), "a WAV of 96000 Hz; it must be 8000 to 48000 Hz"),
+                (wav_bytes(rate=7999), "a WAV of 7999 Hz; it must be 8000 to 48000 Hz")):
+            with self.subTest(reason=reason):
+                self.assertEqual(manifest.wav_problem(wav), reason)
+
+    def test_chunks_missing_or_broken(self):
+        fmt = struct.pack("<HHIIHH", 1, 1, 44100, 88200, 2, 16)
+        self.assertEqual(manifest.wav_problem(wav_bytes(chunks=[(b"fmt ", fmt)])), "it has no data chunk")
+        self.assertEqual(manifest.wav_problem(wav_bytes(chunks=[(b"data", b"\x00\x00")])), "it has no fmt chunk")
+        self.assertEqual(manifest.wav_problem(wav_bytes(chunks=[(b"fmt ", fmt[:14]), (b"data", b"")])),
+                         "its fmt chunk is shorter than 16 bytes")
+        self.assertEqual(manifest.wav_problem(wav_bytes()[:-1]), "a chunk runs past the end of the file")
+
+    def test_contents_problem_words_it_as_the_game_does(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "shot.wav")
+            path.write_bytes(wav_bytes(channels=6))
+            self.assertEqual(manifest.contents_problem(str(path), "sound"),
+                             "unreadable sound: a WAV of 6 channels; it must be mono or stereo")
+            path.write_bytes(wav_bytes())
+            self.assertIsNone(manifest.contents_problem(str(path), "sound"))
 
 
 class GlbProblem(unittest.TestCase):

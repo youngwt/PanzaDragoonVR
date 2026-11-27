@@ -117,6 +117,13 @@ public sealed class AssetFolder
         }
     }
 
+    /// <summary>
+    /// The sound the folder supplies for <paramref name="id"/>, built from the file's bytes at run time, not through the
+    /// engine's import, or null for the placeholder. The file is checked against the contract's WAV subset before the
+    /// engine sees it; a WAV that passes but cannot be decoded is a load problem, as for a model.
+    /// </summary>
+    public AudioStreamWav? Sound(string id) => Load(id, AssetManifest.SoundKind, DecodeSound);
+
     /// <summary>A listed file's bytes, with the path as the manifest lists it and in full.</summary>
     private readonly record struct AssetFile(string Id, string Listed, string Full, byte[] Bytes);
 
@@ -183,6 +190,46 @@ public sealed class AssetFolder
         image.GenerateMipmaps();
         Log($"{file.Id}: using {file.Full} ({image.GetWidth()} x {image.GetHeight()})");
         return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>
+    /// The engine's options for a WAV read from its bytes: the samples as they are, uncompressed, never looped, so each
+    /// shot plays once whatever loop points the file carries. Every option is given, so nothing rests on a default.
+    /// </summary>
+    private static readonly Godot.Collections.Dictionary WavOptions = new()
+    {
+        { "force/8_bit", false },
+        { "force/mono", false },
+        { "force/max_rate", false },
+        { "force/max_rate_hz", 44100 },
+        { "edit/trim", false },
+        { "edit/normalize", false },
+        { "edit/loop_mode", 1 }, // disabled
+        { "edit/loop_begin", 0 },
+        { "edit/loop_end", -1 },
+        { "compress/mode", 0 }, // PCM, uncompressed
+    };
+
+    /// <summary>Checks a sound file and decodes it; null, with the problem recorded, when it cannot be used.</summary>
+    private AudioStreamWav? DecodeSound(AssetFile file)
+    {
+        // Checked again on the very bytes the engine gets, in case the file changed after the lookup.
+        string? notWav = AssetManifest.WavProblem(file.Bytes);
+        if (notWav != null)
+        {
+            LoadProblem(file.Id, $"{file.Id}: {file.Listed}: unreadable sound: {notWav}", file.Full);
+            return null;
+        }
+
+        AudioStreamWav? sound = AudioStreamWav.LoadFromBuffer(file.Bytes, WavOptions);
+        if (sound == null)
+        {
+            LoadProblem(file.Id, $"{file.Id}: {file.Listed}: unreadable sound: the WAV could not be decoded", file.Full);
+            return null;
+        }
+
+        Log($"{file.Id}: using {file.Full} ({sound.MixRate} Hz, {(sound.Stereo ? "stereo" : "mono")}, {sound.GetLength().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s)");
+        return sound;
     }
 
     /// <summary>Checks a model file and builds it; null, with the problem recorded, when it cannot be used.</summary>
@@ -316,7 +363,7 @@ public sealed class AssetFolder
 
     /// <summary>
     /// What the launch check found, for the report in the headset: every lookup made so far and every
-    /// image or model that passed the checks but could not be loaded. Log it with <see cref="LogReport"/>.
+    /// image, model or sound that passed the checks but could not be loaded. Log it with <see cref="LogReport"/>.
     /// </summary>
     public LaunchReport Report() => LaunchReport.Build(Path, _read, _lookups, _loadProblems);
 

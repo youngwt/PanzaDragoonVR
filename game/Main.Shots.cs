@@ -8,6 +8,8 @@ namespace PanzaDragoonVR;
 /// The gun's shots, in VR only: each press of the left controller's top (index) trigger has <see cref="RapidFire"/>
 /// fire one bolt from the left controller's aim point along the held gun's barrel, the reticle's ray, and each cube a
 /// bolt reaches is destroyed. The bolts are drawn from a fixed pool of bright unlit sticks, the author's own shapes.
+/// Each bolt fired sounds from the gun, in 3D, so the shot comes from the left hand wherever it is: the asset folder's
+/// <see cref="AssetIds.RiderGunShot"/>, or the built-in shot. A shot dropped with the pool full makes no sound.
 /// </summary>
 public partial class Main
 {
@@ -25,7 +27,33 @@ public partial class Main
     // The cubes the bolts hit this frame.
     private readonly bool[] _cubesHit = new bool[CubeFlight.Count];
 
+    /// <summary>The built-in shot, a CC0 sound from Kenney's Sci-Fi Sounds pack; its source and licence are beside it.</summary>
+    private const string BuiltInGunShotPath = "res://sounds/laserRetro_000.ogg";
+
+    /// <summary>How many shots can sound at once, so a quick run of bolts overlaps rather than cutting each other off.</summary>
+    private const int GunShotVoices = 4;
+
     private MeshInstance3D[]? _boltPool;
+
+    // The shot's sound: the folder's or the built-in one. Set by ShowAssets, which can come before StartShots.
+    private AudioStream? _gunShotSound;
+
+    // The player on the gun, made by StartShots.
+    private AudioStreamPlayer3D? _gunShot;
+
+    /// <summary>
+    /// Takes <paramref name="sound"/>, the folder's shot, as the shot's sound, or the built-in shot for null; at launch
+    /// and again after extraction.
+    /// </summary>
+    private void UseGunShot(AudioStream? sound)
+    {
+        _gunShotSound = sound ?? GD.Load<AudioStream>(BuiltInGunShotPath);
+        // Set only when it changes: setting it stops any shot sounding.
+        if (_gunShot != null && _gunShot.Stream != _gunShotSound)
+        {
+            _gunShot.Stream = _gunShotSound;
+        }
+    }
 
     /// <summary>Builds the bolts' pool, all hidden. Called only once OpenXR has started.</summary>
     private void StartShots()
@@ -50,6 +78,15 @@ public partial class Main
             };
             AddChild(_boltPool[i]);
         }
+
+        // On the gun, at its grip, so the sound moves with the left hand.
+        _gunShot = new AudioStreamPlayer3D
+        {
+            Name = "GunShot",
+            Stream = _gunShotSound,
+            MaxPolyphony = GunShotVoices,
+        };
+        Gun.AddChild(_gunShot);
     }
 
     /// <summary>
@@ -72,8 +109,11 @@ public partial class Main
             Vector3 barrel = Gun.Barrel;
             for (int i = 0; i < due; i++)
             {
-                // A shot fired with the pool full is dropped.
-                _shots.Fire(origin.X, origin.Y, origin.Z, barrel.X, barrel.Y, barrel.Z);
+                // A shot fired with the pool full is dropped, and makes no sound.
+                if (_shots.Fire(origin.X, origin.Y, origin.Z, barrel.X, barrel.Y, barrel.Z))
+                {
+                    _gunShot?.Play();
+                }
             }
         }
 

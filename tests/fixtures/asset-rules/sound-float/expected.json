@@ -1,0 +1,5 @@
+{
+  "problems": [
+    "rider.gun_shot: sounds/rider.gun_shot.wav: unreadable sound: a WAV of format 3; it must be uncompressed PCM (format 1)"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "generator": "make_cases.py",
+  "source": null,
+  "assets": [
+    {
+      "id": "rider.gun_shot",
+      "kind": "sound",
+      "path": "sounds/rider.gun_shot.wav",
+      "bytes": 36
+    }
+  ]
+}

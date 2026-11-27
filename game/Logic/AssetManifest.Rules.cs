@@ -1,11 +1,12 @@
 #nullable enable
 using System;
+using System.Buffers.Binary;
 using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace PanzaDragoonVR.Logic;
 
-// The contract's rules for an asset ID, a path and a PNG's first bytes, as tools/manifest.py has them.
+// The contract's rules for an asset ID, a path, a PNG's first bytes and a WAV, as tools/manifest.py has them.
 
 public sealed partial class AssetManifest
 {
@@ -79,5 +80,81 @@ public sealed partial class AssetManifest
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Why a file's bytes are not a WAV in the contract's subset, or null: RIFF/WAVE, uncompressed PCM
+    /// (format 1), 8 or 16 bits, mono or stereo, 8000 to 48000 Hz, with a <c>data</c> chunk. The same
+    /// checks, in the same order and words, as <c>wav_problem</c> in <c>tools/manifest.py</c>.
+    /// </summary>
+    public static string? WavProblem(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < 12 || !data[..4].SequenceEqual("RIFF"u8) || !data[8..12].SequenceEqual("WAVE"u8))
+        {
+            return "not a WAV file";
+        }
+
+        ReadOnlySpan<byte> fmt = default;
+        bool hasFmt = false;
+        bool hasData = false;
+        long at = 12;
+        while (data.Length - at >= 8)
+        {
+            ReadOnlySpan<byte> tag = data.Slice((int)at, 4);
+            uint size = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice((int)at + 4, 4));
+            long body = at + 8;
+            if (size > data.Length - body)
+            {
+                return "a chunk runs past the end of the file";
+            }
+
+            if (tag.SequenceEqual("fmt "u8) && !hasFmt)
+            {
+                fmt = data.Slice((int)body, (int)size);
+                hasFmt = true;
+            }
+            else if (tag.SequenceEqual("data"u8))
+            {
+                hasData = true;
+            }
+
+            at = body + size + (size & 1);
+        }
+
+        if (!hasFmt)
+        {
+            return "it has no fmt chunk";
+        }
+
+        if (fmt.Length < 16)
+        {
+            return "its fmt chunk is shorter than 16 bytes";
+        }
+
+        ushort format = BinaryPrimitives.ReadUInt16LittleEndian(fmt);
+        ushort channels = BinaryPrimitives.ReadUInt16LittleEndian(fmt[2..]);
+        uint rate = BinaryPrimitives.ReadUInt32LittleEndian(fmt[4..]);
+        ushort bits = BinaryPrimitives.ReadUInt16LittleEndian(fmt[14..]);
+        if (format != 1)
+        {
+            return $"a WAV of format {format}; it must be uncompressed PCM (format 1)";
+        }
+
+        if (channels is not (1 or 2))
+        {
+            return $"a WAV of {channels} channels; it must be mono or stereo";
+        }
+
+        if (bits is not (8 or 16))
+        {
+            return $"a {bits}-bit WAV; it must be 8 or 16 bits";
+        }
+
+        if (rate is < 8000 or > 48000)
+        {
+            return $"a WAV of {rate} Hz; it must be 8000 to 48000 Hz";
+        }
+
+        return hasData ? null : "it has no data chunk";
     }
 }

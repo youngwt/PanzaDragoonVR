@@ -9,7 +9,7 @@ namespace PanzaDragoonVR.Logic;
 
 // The manifest as a whole: loading and parsing manifest.json, its top-level fields and the JSON
 // helpers the other parts share. The class is split by job: entry reading is in
-// AssetManifest.Entries.cs, the ID, path and PNG rules in AssetManifest.Rules.cs, and Find with
+// AssetManifest.Entries.cs, the ID, path, PNG and WAV rules in AssetManifest.Rules.cs, and Find with
 // its file and folder checks in AssetManifest.Files.cs.
 
 /// <summary>What came of reading an asset folder's <c>manifest.json</c>.</summary>
@@ -46,6 +46,7 @@ public sealed partial class AssetManifest
 
     public const string ImageKind = "image";
     public const string ModelKind = "model";
+    public const string SoundKind = "sound";
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 

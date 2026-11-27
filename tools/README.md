@@ -117,7 +117,7 @@ If the script says no headset was found, check the cable and developer mode. If 
 - OpenXR needs Godot's Gradle build, so the prebuilt export template is not used. The build includes the Meta part of the OpenXR vendors plugin, which `setup-toolchain.sh` installs.
 - The APK is signed with Godot's debug keystore, which Godot creates in its `editor_data` folder. It is not a release build.
 - The headset no longer holds the launch back with a "controller required" prompt, because the app declares hand tracking as optional (the app itself does nothing with hands). So `build-quest.sh` can launch the app with nobody wearing the headset. When the app has not started within 10 seconds, usually because the headset is asleep, the script says so and exits with status 2.
-- In the headset you should see a green chequered ground underfoot (or the image the asset folder supplies for `e03.floor`; see [Your own images in the headset](#your-own-images-in-the-headset)), a blue chequered sky overhead (or `e03.canopy`), six grey cubes corkscrewing round you, spread all round (or copies of the model the folder supplies for `e03.flyer`; see [Your own model in the headset](#your-own-model-in-the-headset)), a grey dragon under you, its paler head in front where the floor comes from (or the model the folder supplies for `dragon.ride`; see [Your own dragon](#your-own-dragon)) and a grey gun in your left hand, its paler muzzle pointing at the reticle (or the model the folder supplies for `rider.gun`; see [Your own gun](#your-own-gun)). Each press of the left controller's top (index) trigger fires a small bright bolt from the gun towards the reticle; each cube a bolt reaches vanishes and comes back about 4 seconds later. Holding the trigger for a quarter of a second starts locking: each cube the reticle passes over, up to four, gets an orange-red ring that stays on it (with the reticle extracted from your disc, the reticle turns red while locking and each mark is the red frame; see [The reticle in the headset](#the-reticle-in-the-headset)). Releasing the trigger sends a cyan laser curving out from the gun to each ringed cube, and each cube vanishes as its laser arrives. A frame-rate readout stays in front of you as you turn; see [Reading the frame rate](#reading-the-frame-rate).
+- In the headset you should see a green chequered ground underfoot (or the image the asset folder supplies for `e03.floor`; see [Your own images in the headset](#your-own-images-in-the-headset)), a blue chequered sky overhead (or `e03.canopy`), six grey cubes corkscrewing round you, spread all round (or copies of the model the folder supplies for `e03.flyer`; see [Your own model in the headset](#your-own-model-in-the-headset)), a grey dragon under you, its paler head in front where the floor comes from (or the model the folder supplies for `dragon.ride`; see [Your own dragon](#your-own-dragon)) and a grey gun in your left hand, its paler muzzle pointing at the reticle (or the model the folder supplies for `rider.gun`; see [Your own gun](#your-own-gun)). Each press of the left controller's top (index) trigger fires a small bright bolt from the gun towards the reticle, with a short laser shot sounding from the gun in your left hand (or the sound the folder supplies for `rider.gun_shot`; see [Your own gunshot](#your-own-gunshot)); each cube a bolt reaches vanishes and comes back about 4 seconds later. Holding the trigger for a quarter of a second starts locking: each cube the reticle passes over, up to four, gets an orange-red ring that stays on it (with the reticle extracted from your disc, the reticle turns red while locking and each mark is the red frame; see [The reticle in the headset](#the-reticle-in-the-headset)). Releasing the trigger sends a cyan laser curving out from the gun to each ringed cube, and each cube vanishes as its laser arrives. A frame-rate readout stays in front of you as you turn; see [Reading the frame rate](#reading-the-frame-rate).
 - The ground and sky images are tiled by a small shader in `game/Main.cs` that wraps the texture coordinates itself. On the Quest 3 a texture set to repeat came out clamped to its edge on these planes, so each showed one flat colour; the same scene tiled correctly on a desktop. The cause was not found.
 - Inside the VS Code Flatpak sandbox there is no USB access, so the script runs `adb` on the host through `flatpak-spawn --host`. Outside a sandbox it runs `adb` directly.
 - `game/.godot/`, `game/build/` and `game/android/` are generated and git-ignored.
@@ -219,7 +219,7 @@ tools/validate-gltf.sh                                         # then check the 
 
 `tools/manifest.py` and the game's `AssetManifest` apply the same asset contract in two languages. So that they cannot drift apart unseen, both suites run one set of cases on disk, in `tests/fixtures/asset-rules/`. Each case is a small asset folder: a `manifest.json`, the files it lists, and `expected.json` with the problem lines, in order, that the game's launch report gives for it and `write_manifest.py --check` must give too. For a manifest that cannot be read at all, `expected.json` says `"unreadable_manifest": true` and only the start of the one line, `manifest.json: is not valid JSON`, is compared, since the two JSON readers word the detail differently; with `"whole_line": true` as well, as for the empty asset list (`manifest.json: lists no assets`), the whole line is compared. `"pc_notices"` lists notices only the PC gives.
 
-`tests/tools/test_asset_rules.py` runs every case through `check_report`, runs the model cases through `write_manifest.py --check` and through write mode, checks that the good case's model is `make_test_model.py`'s output byte for byte, and checks that the folders are exactly what `make_cases.py` writes. `tests/GameLogic.Tests/AssetRulesTests.cs` reads every case with `AssetManifest.Load`, looks each entry up with its own kind when that is `image` or `model`, and merges the lines as `LaunchReport.Build` does.
+`tests/tools/test_asset_rules.py` runs every case through `check_report`, runs the model and sound cases through `write_manifest.py --check` and through write mode, checks that the good case's model is `make_test_model.py`'s output byte for byte, and checks that the folders are exactly what `make_cases.py` writes. `tests/GameLogic.Tests/AssetRulesTests.cs` reads every case with `AssetManifest.Load`, looks each entry up with its own kind when that is `image`, `model` or `sound`, and merges the lines as `LaunchReport.Build` does.
 
 Every file in the cases is written by `tests/fixtures/asset-rules/make_cases.py` and is the author's own; nothing comes from the disc. To change a case or add one, edit `cases()` in that script, run it, and commit the folders it writes:
 
@@ -232,11 +232,11 @@ Where `tools/manifest.py` and the game word a shared rule differently, the game'
 
 ## A manifest for your own files
 
-The game reads an asset folder only through its `manifest.json`, which must give every file's exact size. `write_manifest.py` writes that file for a folder of your own images and models, and checks a folder against it. The rules are those of the asset contract, `_bmad-output/initiative-panzer-dragoon-zwei-vr/spec-panzer-dragoon-zwei-vr/asset-contract.md`.
+The game reads an asset folder only through its `manifest.json`, which must give every file's exact size. `write_manifest.py` writes that file for a folder of your own images, models and sounds, and checks a folder against it. The rules are those of the asset contract, `_bmad-output/initiative-panzer-dragoon-zwei-vr/spec-panzer-dragoon-zwei-vr/asset-contract.md`.
 
 ### Naming files
 
-Name each file after the asset ID it supplies, followed by `.png` or `.glb`. The name without its extension is the ID. Subfolders are yours to choose and are not part of the ID.
+Name each file after the asset ID it supplies, followed by `.png`, `.glb` or `.wav`. The name without its extension is the ID. Subfolders are yours to choose and are not part of the ID.
 
 ```
 my-assets/
@@ -245,11 +245,13 @@ my-assets/
     e03.canopy.png     supplies e03.canopy
   models/
     e03.flyer.glb      supplies e03.flyer
+  sounds/
+    rider.gun_shot.wav supplies rider.gun_shot
 ```
 
 - An ID is lowercase letters, digits and underscores, in levels separated by single dots: `e03.floor`.
 - Folder names follow the contract's path rules: lowercase letters, digits, underscores, hyphens and dots.
-- A `.png` must be 8 bits per channel, RGB or RGBA; only its header is looked at. A `.glb` must pass the game's model checks: see [When a model is rejected](#when-a-model-is-rejected).
+- A `.png` must be 8 bits per channel, RGB or RGBA; only its header is looked at. A `.glb` must pass the game's model checks: see [When a model is rejected](#when-a-model-is-rejected). A `.wav` must be uncompressed PCM (format 1), 8 or 16 bits, mono or stereo, 8000 to 48000 Hz, with a `data` chunk; see [Your own gunshot](#your-own-gunshot).
 
 ### Writing the manifest
 
@@ -288,7 +290,7 @@ This reads `manifest.json` and the files it lists and changes nothing. It is a p
 - a manifest that is absent, unreadable or of an unsupported `format`, or that lists no assets (`manifest.json: lists no assets`; a manifest of another `format` is reported as that even with no assets). As in the game, `NaN`, `Infinity` and nesting deeper than 64 arrays and objects make it unreadable, and absent or mistyped top-level fields are reported on one line;
 - an invalid entry: a field absent or of the wrong type, an invalid ID or path, a negative `bytes`, or an `id` or `path` holding a lone surrogate escape such as `"\ud800"`. All of an entry's field problems share one line;
 - a duplicate ID, which drops every entry with that ID, as the game does;
-- a file that is missing, not a file, of another size (`incomplete or changed`), or not of its kind: an image that is not an 8-bit RGB or RGBA PNG (`unreadable image`), or a model the game rejects, by the whole table in [When a model is rejected](#when-a-model-is-rejected);
+- a file that is missing, not a file, of another size (`incomplete or changed`), or not of its kind: an image that is not an 8-bit RGB or RGBA PNG (`unreadable image`), a model the game rejects, by the whole table in [When a model is rejected](#when-a-model-is-rejected), or a sound outside the WAV subset (`unreadable sound`; see [Your own gunshot](#your-own-gunshot));
 - and, on the PC only, a `sha256` that is malformed or does not match, and a `meta` that is not an object.
 
 Files the manifest does not list are ignored, as the game ignores them. An entry of a kind this script does not know is not a problem: its path, size and checksum are still checked, and a one-line notice says its contents were not.
@@ -317,7 +319,7 @@ PDZ_ASSETS=my-assets "$GODOT" --path game --xr-mode off
 
 ### What the game uses
 
-For now the game uses two images, `e03.floor` on the ground and `e03.canopy` on the sky, the reticle's four frames, `hud.reticle_0` to `hud.reticle_3` (see [What is extracted](#what-is-extracted), "The reticle"), and three models, `e03.flyer`, `dragon.ride` and `rider.gun` (see [Your own model in the headset](#your-own-model-in-the-headset)). Each image is tiled at the tuning's tile size, by default one copy per 24 metres of ground and one per about 60 metres of sky (see [Tuning the scene](#tuning-the-scene)). Any image the folder does not supply, or supplies with a problem, is shown as its chequered placeholder instead (except the reticle's frames, which show the drawn ring, all four of them if any one is missing), any such model as its grey one, and the board in front of you says why (see [The launch report in the headset](#the-launch-report-in-the-headset)); the game never stops for a bad file. The manifest's `sha256` is not read in the headset, only the size, so run `write_manifest.py --check` before copying.
+For now the game uses two images, `e03.floor` on the ground and `e03.canopy` on the sky, the reticle's four frames, `hud.reticle_0` to `hud.reticle_3` (see [What is extracted](#what-is-extracted), "The reticle"), three models, `e03.flyer`, `dragon.ride` and `rider.gun` (see [Your own model in the headset](#your-own-model-in-the-headset)), and one sound, `rider.gun_shot` (see [Your own gunshot](#your-own-gunshot)). Each image is tiled at the tuning's tile size, by default one copy per 24 metres of ground and one per about 60 metres of sky (see [Tuning the scene](#tuning-the-scene)). Any image the folder does not supply, or supplies with a problem, is shown as its chequered placeholder instead (except the reticle's frames, which show the drawn ring, all four of them if any one is missing), any such model as its grey one, any such sound as the built-in shot, and the board in front of you says why (see [The launch report in the headset](#the-launch-report-in-the-headset)); the game never stops for a bad file. The manifest's `sha256` is not read in the headset, only the size, so run `write_manifest.py --check` before copying.
 
 ### Copying a folder to the headset
 
@@ -401,7 +403,8 @@ flatpak-spawn --host "$ANDROID_HOME/platform-tools/adb" logcat -d | grep PDZ-ASS
 | `manifest.json: unsupported format <n>; ...` | Made by a newer or older tool; run the matching tool again. A warning. |
 | `<id>: using <file> (<w> x <h>)` | That image is in use. |
 | `<id>: using <file>` | That model is in use. |
-| `<id>: <reason>; using the placeholder for <id>` | That image or model had a problem: missing, wrong size, invalid entry, duplicate ID, wrong kind, not a PNG that can be decoded, or a model problem from the table in [Your own model in the headset](#your-own-model-in-the-headset). A warning. |
+| `<id>: using <file> (<rate> Hz, mono, <length> s)` or `(..., stereo, ...)` | That sound is in use, with its rate, channels and length in seconds. |
+| `<id>: <reason>; using the placeholder for <id>` | That image, model or sound had a problem: missing, wrong size, invalid entry, duplicate ID, wrong kind, not a PNG that can be decoded, not a WAV in the subset that can be decoded, or a model problem from the table in [Your own model in the headset](#your-own-model-in-the-headset). A warning. |
 | `supplied: <ids>; placeholders: <ids>` or `no asset was supplied: running on placeholders (...)` | The summary, last. |
 | `tuning (...): floor_depth <n>, ...` | The tuning the scene uses; see [Tuning the scene](#tuning-the-scene). |
 | `tuning.json: <problem>` | A problem with the tuning file; that setting, or every setting when the file cannot be read, keeps its built-in value. A warning. |
@@ -422,7 +425,7 @@ Its wording follows the launch table in the asset contract:
 | `Running on placeholders` (pale blue) | There is no `manifest.json` in the folder (on a desktop: `PDZ_ASSETS` is unset). Not an error; the folder path is shown. |
 | `The asset manifest cannot be read` (amber) | Not JSON, not UTF-8, a byte-order mark, a required field absent or of the wrong type, or an empty `assets` list (`manifest.json: lists no assets`). The reason is on the next line. Everything is a placeholder. |
 | `The assets were made by a newer or older tool than this build understands` (amber) | `format` is not 1. Run the matching tool again. Everything is a placeholder. |
-| `<n> problems with the assets` (amber) | One line per problem, each starting with its ID: missing, incomplete or changed (size differs from `bytes`), invalid entry, duplicate ID, wrong kind, an image that cannot be decoded, or a model problem (see [Your own model in the headset](#your-own-model-in-the-headset)). Each affected ID shows its placeholder; the others load. |
+| `<n> problems with the assets` (amber) | One line per problem, each starting with its ID: missing, incomplete or changed (size differs from `bytes`), invalid entry, duplicate ID, wrong kind, an image or sound that cannot be decoded, or a model problem (see [Your own model in the headset](#your-own-model-in-the-headset)). Each affected ID shows its placeholder; the others load. |
 | `The asset folder could not be loaded` (amber) | Something the checks did not foresee went wrong; the reason is shown and everything is a placeholder. |
 | `<n> problems with tuning.json` (amber) | Only the tuning file has problems: one line each, naming the setting and its range, or the field that is not a setting, or why the file cannot be read. Those settings keep their built-in values. With other problems, the tuning file's are listed first, and a pale-blue notice turns amber. See [Tuning the scene](#tuning-the-scene). |
 | `Nothing was extracted from the disc image` (amber) | Extraction from the disc image in `disc/` could not run or failed; the next line says why, and the folder's own report follows. See [The board while extracting, and when it fails or leaves a part out](#the-board-while-extracting-and-when-it-fails-or-leaves-a-part-out). While extraction runs, the board shows its progress instead. |
@@ -475,6 +478,21 @@ tools/push-assets.sh my-assets
 ```
 
 Then start the app: the long pyramid is in your hand in place of the grey gun, its tip pointing at the reticle, and the log's `PDZ-ASSETS supplied: ...` line lists `rider.gun`. A rejected gun reads as the flyer's lines below, with `rider.gun` as the ID, and keeps the grey gun. If the model loads but cannot be held, the log reads `PDZ-ASSETS rider.gun: the model could not be held (<error>); using the placeholder`.
+
+### Your own gunshot
+
+Each bolt the gun fires plays the shot once, in 3D from the gun, so it comes from your left hand wherever it is; up to four shots sound at once, and a bolt the game drops because eight are already in flight makes no sound. The lock-on's lasers are silent. The built-in shot is `game/sounds/laserRetro_000.ogg`, a CC0 sound from Kenney's Sci-Fi Sounds pack, its source and licence in the note beside it (author, 2026-11-27): the one placeholder that is not the author's own making. It is the placeholder for `rider.gun_shot`, a sound. Extraction does not write it yet (story 11).
+
+A `.wav` the folder lists as `rider.gun_shot` plays in its place. The game reads it from its bytes when it starts, not through Godot's import. It must be a RIFF/WAVE file of uncompressed PCM (format 1), 8 or 16 bits, mono or stereo, 8000 to 48000 Hz, with a `fmt ` chunk and a `data` chunk; other chunks are passed over, and any loop points are ignored, so it plays once. A file outside that, or one the game cannot decode, keeps the built-in shot, and the board says why, such as `rider.gun_shot: sounds/rider.gun_shot.wav: unreadable sound: a 24-bit WAV; it must be 8 or 16 bits`. There is no volume or other tuning setting. To try one, with any short WAV of your own made to the subset (for example with `ffmpeg -i shot.ogg -ac 1 -ar 44100 -c:a pcm_s16le rider.gun_shot.wav`):
+
+```sh
+mkdir -p my-assets/sounds
+cp rider.gun_shot.wav my-assets/sounds/
+python3 tools/write_manifest.py my-assets
+tools/push-assets.sh my-assets
+```
+
+Then start the app: each bolt plays your sound, and the log's `PDZ-ASSETS supplied: ...` line lists `rider.gun_shot`, after a line `PDZ-ASSETS rider.gun_shot: using <path> (<rate> Hz, mono or stereo, <length> s)`.
 
 ### The reticle in the headset
 

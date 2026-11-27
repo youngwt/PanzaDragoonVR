@@ -86,6 +86,36 @@ class SharedCases(unittest.TestCase):
                 self.assertFalse(Path(folder, "manifest.json").exists())
                 self.assertEqual(err.splitlines(), ["write_manifest: error: " + line for line in expected(name)["problems"]])
 
+    def test_check_command_reports_a_rejected_sound_in_the_games_words(self):
+        rejected = [n for n in case_names() if n.startswith("sound-") and expected(n)["problems"]]
+        self.assertGreaterEqual(len(rejected), 8)
+        for name in rejected:
+            with self.subTest(case=name):
+                status, out, err = run_command("--check", str(CASES / name))
+                self.assertEqual(status, 1)
+                self.assertEqual(out, "")
+                self.assertEqual(err.splitlines(), ["write_manifest: error: " + line for line in expected(name)["problems"]])
+
+    def test_write_mode_lists_a_good_sound_as_a_sound(self):
+        for name in (n for n in case_names() if n.startswith("sound-") and not expected(n)["problems"]):
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as folder:
+                shutil.copytree(CASES / name / "sounds", Path(folder, "sounds"))
+                status, _, err = run_command(folder)
+                self.assertEqual(status, 0, err)
+                written = json.loads(Path(folder, "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual([(a["id"], a["kind"], a["path"]) for a in written["assets"]],
+                                 [("rider.gun_shot", "sound", "sounds/rider.gun_shot.wav")])
+
+    def test_write_mode_refuses_a_sound_the_game_rejects(self):
+        for name in (n for n in case_names() if n.startswith("sound-") and
+                     any("unreadable sound" in line for line in expected(n)["problems"])):
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as folder:
+                shutil.copytree(CASES / name / "sounds", Path(folder, "sounds"))
+                status, _, err = run_command(folder)
+                self.assertEqual(status, 1)
+                self.assertFalse(Path(folder, "manifest.json").exists())
+                self.assertEqual(err.splitlines(), ["write_manifest: error: " + line for line in expected(name)["problems"]])
+
     def test_check_command_reports_an_empty_asset_list_in_one_line(self):
         status, out, err = run_command("--check", str(CASES / "empty-asset-list"))
         self.assertEqual(status, 1)

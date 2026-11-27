@@ -24,6 +24,12 @@ public static class AssetIds
     /// <summary>The rider's gun, held in the left hand; its placeholder is the grey gun built in <see cref="HeldGun"/>.</summary>
     public const string RiderGun = "rider.gun";
 
+    /// <summary>
+    /// The rider's gunshot, played from the gun on each bolt fired; its placeholder is the built-in shot,
+    /// <c>res://sounds/laserRetro_000.ogg</c>, a CC0 sound from Kenney's Sci-Fi Sounds pack (author, 2026-11-27).
+    /// </summary>
+    public const string RiderGunShot = "rider.gun_shot";
+
     /// <summary>The reticle at rest, frame 0 of the disc's four; with the other three, its placeholder is the ring the game draws.</summary>
     public const string HudReticle0 = "hud.reticle_0";
 

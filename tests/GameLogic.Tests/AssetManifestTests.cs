@@ -623,8 +623,8 @@ public sealed class AssetManifestTests : IDisposable
     [Fact]
     public void UnknownKind_IsWrongKind_NotAnUnreadableManifest()
     {
-        Put("e03.floor.wav", new byte[4]);
-        Manifest(WithAssets(Entry(Floor, "e03.floor.wav", 4, kind: "sound")));
+        Put("e03.floor.ogg", new byte[4]);
+        Manifest(WithAssets(Entry(Floor, "e03.floor.ogg", 4, kind: "music")));
 
         ManifestRead read = Load();
 

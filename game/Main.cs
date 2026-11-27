@@ -17,7 +17,7 @@ namespace PanzaDragoonVR;
 /// The floor and canopy scroll past as though the player were flying forwards, placed and paced by the
 /// asset folder's <c>tuning.json</c> or the built-in values. In VR, a reticle shows where the left controller aims,
 /// and turns orange-red over a cube, and each press of the left controller's top trigger fires a bolt along the same ray
-/// that destroys the cube it reaches; held, the trigger locks up to four cubes the reticle passes over, each ringed,
+/// that destroys the cube it reaches, each sounding from the gun; held, the trigger locks up to four cubes the reticle passes over, each ringed,
 /// and released, it sends a homing laser to each that destroys it.
 /// This file holds the scene and its assets; the other jobs are in the <c>Main.*.cs</c> files beside it:
 /// extraction, the board, the OpenXR session, the refresh rate, the scroll, the tuning, the development
@@ -52,10 +52,10 @@ public partial class Main : Node3D
 
         _tiling = new Shader { Code = TilingShader };
         // The scene starts on what the folder already holds; extraction, if any, runs behind it.
-        (ImageTexture? floor, ImageTexture? canopy, Node3D? flyer, Node3D? dragon, Node3D? gun, ImageTexture[]? reticle, LaunchReport report) = LoadAssets();
+        (ImageTexture? floor, ImageTexture? canopy, Node3D? flyer, Node3D? dragon, Node3D? gun, ImageTexture[]? reticle, AudioStream? gunShot, LaunchReport report) = LoadAssets();
         _extraction = StartExtraction(ref report);
         AssetFolder.LogReport(report);
-        ShowAssets(floor, canopy, flyer, dragon, gun, reticle, report);
+        ShowAssets(floor, canopy, flyer, dragon, gun, reticle, gunShot, report);
         if (_extraction != null)
         {
             ShowProgress(_extraction.Board);
@@ -101,10 +101,11 @@ public partial class Main : Node3D
     /// <summary>
     /// Shows the launch report on the board, dresses the floor and canopy in their images or placeholders,
     /// flies copies of the model or the grey cubes, seats the player on the dragon's model or the grey dragon, puts the
-    /// gun's model or the grey gun in the left hand and draws the reticle and the lock marks from the disc's frames or as
-    /// the drawn ring: at launch, and again when the folder is read after extraction.
+    /// gun's model or the grey gun in the left hand, draws the reticle and the lock marks from the disc's frames or as
+    /// the drawn ring and gives the gun its shot's sound or the built-in one: at launch, and again when the folder is read
+    /// after extraction.
     /// </summary>
-    private void ShowAssets(ImageTexture? floor, ImageTexture? canopy, Node3D? flyer, Node3D? dragon, Node3D? gun, ImageTexture[]? reticle, LaunchReport report)
+    private void ShowAssets(ImageTexture? floor, ImageTexture? canopy, Node3D? flyer, Node3D? dragon, Node3D? gun, ImageTexture[]? reticle, AudioStream? gunShot, LaunchReport report)
     {
         _report = report;
         // What the launch check found, readable in the headset; it stays for as long as the app runs.
@@ -121,6 +122,7 @@ public partial class Main : Node3D
         CarryOrPlaceholder(AssetIds.DragonRide, "shown", dragon, Dragon.Carry);
         CarryOrPlaceholder(AssetIds.RiderGun, "held", gun, Gun.Carry);
         UseReticleImages(reticle);
+        UseGunShot(gunShot);
     }
 
     /// <summary>
@@ -146,14 +148,14 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// The images and models the asset folder supplies, null for each placeholder, the reticle's four frames or null
+    /// The images, models and sound the asset folder supplies, null for each placeholder, the reticle's four frames or null
     /// when any of them is not supplied (see <see cref="ReticleImages"/>), and the launch
     /// report with the tuning file's problems, for the caller to log once it is complete. The folder
     /// is found and the tuning read the first time.
     /// Whatever goes wrong in loading, the scene and OpenXR still start: everything is a placeholder
     /// and the report says loading failed.
     /// </summary>
-    private (ImageTexture? Floor, ImageTexture? Canopy, Node3D? Flyer, Node3D? Dragon, Node3D? Gun, ImageTexture[]? Reticle, LaunchReport Report) LoadAssets()
+    private (ImageTexture? Floor, ImageTexture? Canopy, Node3D? Flyer, Node3D? Dragon, Node3D? Gun, ImageTexture[]? Reticle, AudioStream? GunShot, LaunchReport Report) LoadAssets()
     {
         AssetFolder? assets = null;
         ImageTexture? floor = null;
@@ -162,6 +164,7 @@ public partial class Main : Node3D
         Node3D? dragon = null;
         Node3D? gun = null;
         ImageTexture[]? reticle = null;
+        AudioStream? gunShot = null;
         LaunchReport report;
         try
         {
@@ -178,6 +181,7 @@ public partial class Main : Node3D
             dragon = assets.Model(AssetIds.DragonRide);
             gun = assets.Model(AssetIds.RiderGun);
             reticle = ReticleImages(assets);
+            gunShot = assets.Sound(AssetIds.RiderGunShot);
             assets.LogSummary();
             report = assets.Report();
         }
@@ -192,6 +196,7 @@ public partial class Main : Node3D
             gun?.Free();
             gun = null;
             reticle = null;
+            gunShot = null;
             string reason = DiscExtraction.Reason(e);
             GD.PushWarning($"{AssetFolder.LogTag} loading the asset folder failed ({reason}); running on placeholders");
             report = FailedReport(assets, reason);
@@ -200,7 +205,7 @@ public partial class Main : Node3D
         // The tuning is read once, from the folder found above (or none); its problems join every report.
         ReadTuning();
         report = report.WithTuningProblems(_tuningProblems);
-        return (floor, canopy, flyer, dragon, gun, reticle, report);
+        return (floor, canopy, flyer, dragon, gun, reticle, gunShot, report);
     }
 
     /// <summary>

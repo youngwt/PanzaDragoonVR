@@ -36,7 +36,8 @@ public sealed partial class AssetManifest
     /// Looks up <paramref name="id"/> for the game, which expects an asset of <paramref name="expectedKind"/>,
     /// and checks its file: present, a file, inside the folder, of the stated size and, for an image,
     /// a PNG of 8 bits per channel, RGB or RGBA; for a model, a self-contained <c>.glb</c> of glTF 2.0
-    /// with a mesh and no required extensions (<see cref="GlbCheck"/>).
+    /// with a mesh and no required extensions (<see cref="GlbCheck"/>); for a sound, a WAV in the
+    /// contract's subset (<see cref="WavProblem"/>).
     /// </summary>
     public AssetLookup Find(string id, string expectedKind)
     {
@@ -103,6 +104,14 @@ public sealed partial class AssetManifest
                 if (!model.IsUsable)
                 {
                     return AssetLookup.Fail(model.Line(id, entry.Path)!);
+                }
+            }
+            else if (expectedKind == SoundKind)
+            {
+                string? notWav = WavProblem(File.ReadAllBytes(full));
+                if (notWav != null)
+                {
+                    return AssetLookup.Fail($"{where}: unreadable sound: {notWav}");
                 }
             }
         }

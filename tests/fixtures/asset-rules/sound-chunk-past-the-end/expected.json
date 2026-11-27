@@ -1,0 +1,5 @@
+{
+  "problems": [
+    "rider.gun_shot: sounds/rider.gun_shot.wav: unreadable sound: a chunk runs past the end of the file"
+  ]
+}

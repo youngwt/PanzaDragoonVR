@@ -4,7 +4,7 @@
     python3 tools/write_manifest.py <folder> [ID=path ...]
     python3 tools/write_manifest.py --check <folder>
 
-Writing scans the folder: each .png or .glb file whose name without the extension
+Writing scans the folder: each .png, .glb or .wav file whose name without the extension
 is a valid asset ID is listed under that ID, so images/e03.floor.png is e03.floor.
 Give ID=path, with the path relative to the folder, for a file not named after its ID.
 On any error nothing is written and the exit status is 1.
