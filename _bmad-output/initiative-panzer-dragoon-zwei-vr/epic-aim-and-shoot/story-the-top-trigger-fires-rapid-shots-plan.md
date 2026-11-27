@@ -113,3 +113,4 @@ Quick lens, one pass: 1 low patched; 2 low rejected; 1 not a code finding.
 
 **Manual checks (if no CLI):**
 - Headset (the author): holding the left top trigger streams bolts at the reticle; the cubes they reach vanish and return; releasing stops; 90 Hz while firing.
+- 2026-11-27, the author in the headset (`945d919`): "lgtm", on the bolts streaming from the gun to the reticle, the cubes they reach vanishing and returning, and releasing stopping them. Not made: the frame rate while firing. The headset's log held no `PDZ-FPS` lines by the time of the check; the only reading is the 2026-11-19 one above (`avg=90.0`, not firing).
