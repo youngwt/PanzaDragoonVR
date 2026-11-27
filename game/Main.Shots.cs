@@ -64,10 +64,7 @@ public partial class Main
         }
 
         XRController3D hand = LeftHand;
-        // The runtime gives the app no input unless it has the focus.
-        bool held = _openXr?.GetSessionState() == OpenXRInterface.SessionState.Focused
-            && hand.GetIsActive() && hand.GetHasTrackingData()
-            && hand.IsButtonPressed("trigger_click");
+        bool held = CanReadLeftHand(hand) && hand.IsButtonPressed("trigger_click");
         int due = _shots.Trigger(held);
         if (due > 0)
         {
@@ -81,13 +78,7 @@ public partial class Main
         }
 
         CubeFlock cubes = Cubes;
-        for (int i = 0; i < CubeFlight.Count; i++)
-        {
-            Vector3 centre = cubes.CentreOf(i);
-            _cubeCentres[i] = new ReticlePoint(centre.X, centre.Y, centre.Z);
-            _cubesPresent[i] = cubes.IsPresent(i);
-        }
-
+        FillCubes(cubes);
         if (_shots.Advance(delta, _cubeCentres, _cubesPresent, _cubesHit) > 0)
         {
             for (int i = 0; i < CubeFlight.Count; i++)
@@ -101,6 +92,14 @@ public partial class Main
 
         DrawBolts();
     }
+
+    /// <summary>
+    /// Whether the left controller's buttons and place can be read: the session has the focus, since the runtime gives
+    /// the app no input without it, and the controller is tracked.
+    /// </summary>
+    private bool CanReadLeftHand(XRController3D hand) =>
+        _openXr?.GetSessionState() == OpenXRInterface.SessionState.Focused
+        && hand.GetIsActive() && hand.GetHasTrackingData();
 
     /// <summary>Shows a pool stick for each bolt in flight, its head at the bolt's and its tail back along its path, and hides the rest.</summary>
     private void DrawBolts()

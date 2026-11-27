@@ -17,10 +17,11 @@ namespace PanzaDragoonVR;
 /// The floor and canopy scroll past as though the player were flying forwards, placed and paced by the
 /// asset folder's <c>tuning.json</c> or the built-in values. In VR, a reticle shows where the left controller aims,
 /// and turns orange-red over a cube, and each press of the left controller's top trigger fires a bolt along the same ray
-/// that destroys the cube it reaches.
+/// that destroys the cube it reaches; held, the trigger locks up to four cubes the reticle passes over, each ringed,
+/// and released, it sends a homing laser to each that destroys it.
 /// This file holds the scene and its assets; the other jobs are in the <c>Main.*.cs</c> files beside it:
 /// extraction, the board, the OpenXR session, the refresh rate, the scroll, the tuning, the development
-/// mode's tuning list, the reticle and the shots.
+/// mode's tuning list, the reticle, the shots and the lock-on.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -72,13 +73,15 @@ public partial class Main : Node3D
         ConnectOpenXr(_openXr);
         StartReticle();
         StartShots();
+        StartLockOn();
     }
 
     /// <summary>
     /// Tries each frame to place the board and the dragon's seat until both are placed, the board waiting while the
     /// head looks straight up or down, watches extraction while it runs, drives the development mode's tuning list,
     /// scrolls the floor and canopy and, in VR, places the reticle and finds the cube it is over, then fires and
-    /// moves the bolts and destroys the cubes they reach.
+    /// moves the bolts and destroys the cubes they reach, then locks cubes while the trigger is held, fires the lasers
+    /// on its release and destroys the cubes they land on.
     /// </summary>
     public override void _Process(double delta)
     {
@@ -92,6 +95,7 @@ public partial class Main : Node3D
         Scroll(delta);
         PlaceReticle();
         DriveShots(delta);
+        DriveLockOn(delta);
     }
 
     /// <summary>

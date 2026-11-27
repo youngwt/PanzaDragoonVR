@@ -46,7 +46,7 @@ The work runs on two tracks. The **pipeline** track is a C# library that turns t
   - **success:** A gun model tracks the controller: the gun the rider holds, extracted from the player's disc, with a grey gun of the game's own until then (author, 2026-11-11).
 - **CAP-8: Shooting**
   - **intent:** The player destroys targets with rapid shots or lock-on lasers.
-  - **success:** Grey cubes corkscrew around the player. The top trigger fires rapid shots. Holding a face button locks up to four targets, each marked by a cloned reticle; releasing it fires homing lasers that destroy them. A shot sounds from the gun: the disc's gunshot, or a royalty-free one until it is extracted (author, 2026-11-14).
+  - **success:** Grey cubes corkscrew around the player. The top trigger fires a shot at each press; holding it locks up to four targets, each marked by a cloned reticle, and releasing it fires homing lasers that destroy them, Rez style (author, 2026-11-27, in place of a held face button). A shot sounds from the gun: the disc's gunshot, or a royalty-free one until it is extracted (author, 2026-11-14).
 - **CAP-9: Real enemies**
   - **intent:** The targets are the Episode 3 flying enemies extracted from the disc.
   - **success:** The CAP-8 lock-on volley destroys four extracted Zwei enemies in the headset.

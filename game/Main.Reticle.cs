@@ -19,18 +19,33 @@ public partial class Main
     /// <summary>The ring's colour over a target: a clear orange-red on the white ring. Built in, not a tuning setting.</summary>
     private static readonly Color ReticleOnTarget = new(1f, 0.35f, 0.2f);
 
+    // One shader for every ring: the reticle and the lock-on's marks. Made by StartReticle, before the marks.
+    private Shader? _ringShader;
+
     private MeshInstance3D? _reticle;
     private ShaderMaterial? _reticleMaterial;
 
     /// <summary>
     /// The index of the cube in <see cref="CubeFlock"/> the reticle is over, which sets its colour; null when it is
-    /// over none or hidden. The shots do not read it: each bolt finds its own hit along its flight.
+    /// over none or hidden. The lock-on locks from it; the shots do not read it, each bolt finding its own hit along its
+    /// flight.
     /// </summary>
     private int? _aimedCube;
 
-    // The cubes' centres and presence, filled each frame for the aim test and the shots.
+    // The cubes' centres and presence, filled each frame for the aim test, the shots and the lock-on.
     private readonly ReticlePoint[] _cubeCentres = new ReticlePoint[CubeFlight.Count];
     private readonly bool[] _cubesPresent = new bool[CubeFlight.Count];
+
+    /// <summary>Fills the cubes' centres and presence from <paramref name="cubes"/> as they are now.</summary>
+    private void FillCubes(CubeFlock cubes)
+    {
+        for (int i = 0; i < CubeFlight.Count; i++)
+        {
+            Vector3 centre = cubes.CentreOf(i);
+            _cubeCentres[i] = new ReticlePoint(centre.X, centre.Y, centre.Z);
+            _cubesPresent[i] = cubes.IsPresent(i);
+        }
+    }
 
     /// <summary>
     /// A ring on a quad, unlit and drawn without a depth test so the forest, the dragon and the cubes never hide it.
@@ -59,18 +74,46 @@ public partial class Main
     /// <summary>Builds the reticle, hidden until the left controller is tracked. Called only once OpenXR has started.</summary>
     private void StartReticle()
     {
-        var material = new ShaderMaterial { Shader = new Shader { Code = ReticleShader }, RenderPriority = 5 };
-        material.SetShaderParameter("tint", ReticleOffTarget);
-        _reticleMaterial = material;
-        _reticle = new MeshInstance3D
+        _ringShader = new Shader { Code = ReticleShader };
+        (_reticle, _reticleMaterial) = BuildRing("Reticle", ReticleOffTarget);
+        AddChild(_reticle);
+    }
+
+    /// <summary>
+    /// A hidden ring of the reticle's size, tinted <paramref name="tint"/>, with its own material so its tint can be
+    /// changed alone: the reticle and the lock-on's marks are each one.
+    /// </summary>
+    private (MeshInstance3D Ring, ShaderMaterial Material) BuildRing(string name, Color tint)
+    {
+        var material = new ShaderMaterial { Shader = _ringShader, RenderPriority = 5 };
+        material.SetShaderParameter("tint", tint);
+        var ring = new MeshInstance3D
         {
-            Name = "Reticle",
+            Name = name,
             Mesh = new QuadMesh { Size = new Vector2(ReticlePlacement.Size, ReticlePlacement.Size) },
             MaterialOverride = material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false,
         };
-        AddChild(_reticle);
+        return (ring, material);
+    }
+
+    /// <summary>
+    /// A ring's place at <paramref name="at"/>: the quad's front (+Z) turned to the head of <paramref name="camera"/>,
+    /// kept upright to the head's own up where it can be.
+    /// </summary>
+    private static Transform3D FacingHead(Vector3 at, Transform3D camera)
+    {
+        Vector3 z = (camera.Origin - at).Normalized();
+        Vector3 x = camera.Basis.Y.Cross(z);
+        if (x.LengthSquared() < 1e-6f)
+        {
+            x = camera.Basis.X;
+        }
+
+        x = x.Normalized();
+        Vector3 y = z.Cross(x);
+        return new Transform3D(new Basis(x, y, z), at);
     }
 
     /// <summary>
@@ -106,29 +149,11 @@ public partial class Main
             return;
         }
 
-        var at = new Vector3(p.X, p.Y, p.Z);
-        // The quad's front is +Z: turn it to the head, keeping it upright to the head's own up where it can.
-        Vector3 z = (head - at).Normalized();
-        Vector3 x = camera.Basis.Y.Cross(z);
-        if (x.LengthSquared() < 1e-6f)
-        {
-            x = camera.Basis.X;
-        }
-
-        x = x.Normalized();
-        Vector3 y = z.Cross(x);
-        _reticle.GlobalTransform = new Transform3D(new Basis(x, y, z), at);
+        _reticle.GlobalTransform = FacingHead(new Vector3(p.X, p.Y, p.Z), camera);
         _reticle.Visible = true;
 
         // Along the same ray the reticle sits on.
-        CubeFlock cubes = Cubes;
-        for (int i = 0; i < CubeFlight.Count; i++)
-        {
-            Vector3 centre = cubes.CentreOf(i);
-            _cubeCentres[i] = new ReticlePoint(centre.X, centre.Y, centre.Z);
-            _cubesPresent[i] = cubes.IsPresent(i);
-        }
-
+        FillCubes(Cubes);
         Aim(AimTest.Pick(aim.Origin.X, aim.Origin.Y, aim.Origin.Z, forward.X, forward.Y, forward.Z, _cubeCentres, _cubesPresent));
     }
 
