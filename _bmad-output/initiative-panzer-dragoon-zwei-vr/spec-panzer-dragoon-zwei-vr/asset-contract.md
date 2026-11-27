@@ -33,7 +33,7 @@ files/                 the asset folder (the output folder's contents on the PC)
 ```
 
 - There is one `manifest.json`, at the top level.
-- The game asks for five IDs so far: the images `e03.floor` and `e03.canopy` and the models `e03.flyer`, `dragon.ride` and `rider.gun`. Any it does not find shows its placeholder (see IDs).
+- The game asks for nine IDs so far: the images `e03.floor` and `e03.canopy`, the images `hud.reticle_0` to `hud.reticle_3` and the models `e03.flyer`, `dragon.ride` and `rider.gun`. Any it does not find shows its placeholder (see IDs).
 - Everything else is the tool's choice. The game finds assets only through the manifest and must not assume any file name or subfolder for them. The only fixed names besides `manifest.json` are `disc/` and `development`, which Extraction defines, and `tuning.json`, which Tuning defines. The manifest does not list `tuning.json`.
 - Files in the folder that the manifest does not list are ignored.
 
@@ -44,7 +44,7 @@ files/                 the asset folder (the output folder's contents on the PC)
 ```json
 {
   "format": 1,
-  "generator": "pdz-extract 0.5",
+  "generator": "pdz-extract 0.6",
   "source": { "product": "GS-9049", "version": "V1.001" },
   "assets": [
     {
@@ -100,12 +100,14 @@ files/                 the asset folder (the output folder's contents on the PC)
 | `e03.` | Episode 3, such as `e03.floor` and `e03.canopy`, and its enemies, such as `e03.flyer`. |
 | `dragon.` | The dragon, such as `dragon.ride`, the dragon the player rides, and the extracted forms, `dragon.form01` to `dragon.form10`. |
 | `rider.` | The rider, such as `rider.gun`, the gun the player holds in the left hand. |
+| `hud.` | The player's sights and screen furniture, such as `hud.reticle_0` to `hud.reticle_3`, the aiming reticle's four frames. |
 
 - The table lists the prefixes in use. A new one is added here when it is first needed.
 - The engine spike's ground and sky are the placeholders for `e03.floor` and `e03.canopy`. There are no separate test IDs: the author proves external loading by supplying their own images under the real IDs.
 - The grey cube is the placeholder for `e03.flyer`, a model: the Episode 3 flying enemy. Six of them corkscrew round the player as targets; when the folder supplies the model, each carries its own copy of it in place of the grey cube. As with the ground and sky, there is no separate test ID.
 - The grey placeholder dragon, of the author's own boxes with a paler head, is the placeholder for `dragon.ride`, a model: the dragon the player sits on. The game holds it fixed under the player at a built-in seat, the top of its back 0.4 m above the play area's floor and directly below the head, placed when the head is first tracked and again after a recentre, and not following the head between. The game uses OpenXR's local floor space, so a recentre also turns the way of flight to where the head faces. A model's origin is put at that seat (see Models). The tuning file's `seat_forward`, `seat_height` and `dragon_scale` adjust this (see Tuning). There is no separate test ID.
 - The grey placeholder gun, of the author's own boxes with a paler muzzle, is the placeholder for `rider.gun`, a model: the rider's gun, held in the left hand. The game puts a model's origin at the left controller's aim point, so the gun goes with the controller, pointing along the aim at the reticle (see Models). It has no tuning setting. There is no separate test ID.
+- The ring the game draws, white with a dark band and turning orange-red over a cube, is the placeholder for `hud.reticle_0` to `hud.reticle_3`, images: the aiming reticle's four frames, used as a set. With all four supplied, the game draws them as the reticle on the drawn ring's quad, at its size and place, each frame as wide as the ring, keeping its own aspect and centred where the ring was. Frame 0 shows at rest, tinted orange-red over a cube; while the trigger is held past the lock-on's hold, the reticle steps up through frames 1 to 3, one each 1/30 s, untinted, and back down after the release; each lock mark shows frame 3, untinted. With any of the four missing or with a problem, all four show the drawn ring, which does not step, its lock marks the same ring in orange-red. A frame missing for a reason other than not being listed gets the usual line of the table under What the game does at launch. There is no separate test ID and no tuning setting.
 - An ID is a promise. Once the game asks for an ID, the tool keeps writing it. The file behind it may move or be renamed freely.
 
 #### Extracted textures
@@ -150,6 +152,20 @@ The extractor writes the ten dragon forms as `model` assets, one for each `DRA` 
 - They are an addition, as the floor and canopy are, and all or nothing: a disc with a form's `.MDB` or `.CGB` missing, no table, malformed geometry or a model the writer rejects writes no model and still has its other assets written, and the extractor gives a one-line notice, `no dragons: <reason>`. An earlier run's models stay in the folder, unlisted.
 - The game asks only for `dragon.ride`, so as the table under What the game does at launch says, the others change nothing it shows. To look at one in the headset, list it under `dragon.ride` in a folder of your own.
 
+#### Extracted reticle
+
+The extractor writes the aiming reticle's four frames, colour mode 1 sprites in `COMMON.CGB` that no `.MDB` record names, as `image` assets under the IDs the game asks for, each at its own size:
+
+| ID | File | Size on the author's discs |
+|----|------|----------------------------|
+| `hud.reticle_0` | `images/hud/reticle_0.png` | 24x22 |
+| `hud.reticle_1` | `images/hud/reticle_1.png` | 24x17 |
+| `hud.reticle_2` | `images/hud/reticle_2.png` | 24x22 |
+| `hud.reticle_3` | `images/hud/reticle_3.png` | 24x24 |
+
+- The frames come from the reticle's frame list in `1ST_READ` (see `zwei-disc-formats.md`, "Reticle and lock-on marker"), found by its shape, not by an offset for each disc: the one list of eight 28-byte records, the four frames and then the same four in reverse. Each is decoded from `COMMON.CGB`, loaded at VDP1 VRAM 0x10000, through its own colour table there, with index 0 transparent, as a mode 1 texture is.
+- They are an addition, as the floor and canopy are, and all or nothing: a disc with no `1ST_READ` or `COMMON.CGB`, no such list or more than one, or a frame outside `COMMON.CGB` or not in colour mode 1 writes no frame and still has its other assets written, and the extractor gives a one-line notice, `no reticle: <reason>`; with them it says `reticle from the frame list at 0x... of 1ST_READ.PRG`. An earlier run's frames stay in the folder, unlisted.
+
 ### Paths
 
 - Relative to the asset folder, with forward slashes.
@@ -177,7 +193,7 @@ The game extracts the assets on the headset at launch, and the PC command does t
 ### Development and release modes
 
 - **Development mode** is on when an empty file named `development` sits at the top of the asset folder. The game then keeps the disc image and extracts again on every launch.
-- **Release mode** is the mode without that file, whatever the build. The game extracts when `disc/` holds an image, unless the folder's `manifest.json` was written by the current extractor (its whole `generator` is the game's own, `pdz-extract` and the decoding library's version) from a disc with the same `source` product and version. A newer extractor therefore extracts again when the player copies the image back; nothing is extracted again without the image. After a successful extraction that wrote something (a texture, a plane or a model), and whenever extraction is skipped for that reason, the game deletes the disc image. An extraction that succeeds but writes nothing keeps the image, with a log line saying so, as a failed one does.
+- **Release mode** is the mode without that file, whatever the build. The game extracts when `disc/` holds an image, unless the folder's `manifest.json` was written by the current extractor (its whole `generator` is the game's own, `pdz-extract` and the decoding library's version) from a disc with the same `source` product and version. A newer extractor therefore extracts again when the player copies the image back; nothing is extracted again without the image. After a successful extraction that wrote something (a texture, a plane, a model or a reticle frame), and whenever extraction is skipped for that reason, the game deletes the disc image. An extraction that succeeds but writes nothing keeps the image, with a log line saying so, as a failed one does.
 
 ### What extraction writes
 
@@ -189,7 +205,7 @@ The game extracts the assets on the headset at launch, and the PC command does t
 ```json
 {
   "format": 1,
-  "generator": "pdz-extract 0.5",
+  "generator": "pdz-extract 0.6",
   "source": {
     "product": "GS-9049",
     "version": "V1.001"
@@ -217,7 +233,7 @@ The game extracts the assets on the headset at launch, and the PC command does t
 
 - While extraction runs, the scene is shown on what the folder already holds, and a board in the world shows progress by disc file. When it finishes, the game reads the folder again.
 - A failed extraction is reported on the launch report board with the reason, and the game carries on with what the folder held, or placeholders.
-- A successful extraction that left out the floor and canopy or the dragons says so on the launch report board, a line for each with the extractor's notice, as the launch table's extraction rows say.
+- A successful extraction that left out the floor and canopy, the dragons or the reticle says so on the launch report board, a line for each with the extractor's notice, as the launch table's extraction rows say.
 
 ## Models
 
@@ -330,6 +346,7 @@ Extraction, when it runs, adds these:
 | Extraction fails part way | Extraction failed, with the disc file and the reason. The previous contents are kept. | What the folder already holds. |
 | Extraction succeeds without the floor and canopy | The floor and canopy were not extracted, with the extractor's notice. Not a failure: in release mode the disc image is still deleted. | The new assets, with the placeholders for `e03.floor` and `e03.canopy`. |
 | Extraction succeeds without the dragons | The dragons were not extracted, with the extractor's notice. Not a failure: in release mode the disc image is still deleted. | The new assets, with the placeholder for `dragon.ride`. |
+| Extraction succeeds without the reticle | The reticle was not extracted, with the extractor's notice. Not a failure: in release mode the disc image is still deleted. | The new assets, with the drawn ring for `hud.reticle_0` to `hud.reticle_3`. |
 
 Tuning adds these:
 

@@ -42,21 +42,25 @@ public readonly record struct MissingDiscFile(string Name, string Absent);
 /// <param name="ModelFiles">The dragon forms' <c>.glb</c> files written, in form order, then the form the player rides; empty when there are none.</param>
 /// <param name="DragonSources">Where the dragons' seats came from; null when there are no dragons.</param>
 /// <param name="DragonNotice">Why there are no dragons: one line, no full stop. Null when there are.</param>
+/// <param name="ReticleFiles">The reticle's frame PNGs written, <c>hud.reticle_0</c> to <c>hud.reticle_3</c>; empty when there are none.</param>
+/// <param name="ReticleSources">Where in <c>1ST_READ.PRG</c> the reticle's frame list is; null when there is no reticle.</param>
+/// <param name="ReticleNotice">Why there is no reticle: one line, no full stop. Null when there is.</param>
 public sealed record ExtractionResult(SaturnHeader Source, IReadOnlyList<DiscFileResult> DiscFiles, IReadOnlyList<MissingDiscFile> Missing, string Folder,
     ColourRam? Colours, string? ColourNotice, string? ManifestPath,
     IReadOnlyList<ExtractedFile> PlaneFiles, PlaneSources? PlaneSources, string? PlaneNotice,
-    IReadOnlyList<ExtractedModel> ModelFiles, DragonSources? DragonSources, string? DragonNotice)
+    IReadOnlyList<ExtractedModel> ModelFiles, DragonSources? DragonSources, string? DragonNotice,
+    IReadOnlyList<ExtractedFile> ReticleFiles, ReticleSources? ReticleSources, string? ReticleNotice)
 {
-    /// <summary>Every texture PNG written, file by file, in number order; the floor and canopy are in <see cref="PlaneFiles"/>.</summary>
+    /// <summary>Every texture PNG written, file by file, in number order; the floor and canopy are in <see cref="PlaneFiles"/>, the reticle in <see cref="ReticleFiles"/>.</summary>
     public IReadOnlyList<ExtractedFile> Files => DiscFiles.SelectMany(f => f.Files).ToList();
 
     /// <summary>How many disc files had at least one PNG written.</summary>
     public int DiscFilesWritten => DiscFiles.Count(f => f.Files.Count > 0);
 
-    /// <summary>How many files the manifest lists: every texture PNG, the floor and canopy and every model.</summary>
-    public int AssetCount => Files.Count + PlaneFiles.Count + ModelFiles.Count;
+    /// <summary>How many files the manifest lists: every texture PNG, the floor and canopy, every model and the reticle's frames.</summary>
+    public int AssetCount => Files.Count + PlaneFiles.Count + ModelFiles.Count + ReticleFiles.Count;
 
-    /// <summary>Whether any texture, plane or model was written, and so a manifest.</summary>
+    /// <summary>Whether any texture, plane, model or reticle frame was written, and so a manifest.</summary>
     public bool WroteAnything => AssetCount > 0;
 
     /// <summary>Textures numbered but not written, in all files and modes.</summary>
@@ -84,9 +88,9 @@ public sealed record ExtractionResult(SaturnHeader Source, IReadOnlyList<DiscFil
     /// One line, with no full stop, for the game's log and the PC command: PNGs written per file, the
     /// colour table modes 0 and 4 were coloured from or why there is none, the textures left out by
     /// mode, the floor and canopy's sources or why there are none, the dragons or why there are none,
-    /// and the files missing or with no textures, for example
-    /// <c>E03CMN &lt;n&gt;, E03B0N0 &lt;n&gt;; colour table at 0x... of EPISODE3.PRG (table &lt;i&gt; of &lt;n&gt;), &lt;n&gt; blocks; floor and canopy from EPISODE3.PRG: cells at 0x..., maps at 0x... and 0x..., colours at 0x... and 0x...; &lt;n&gt; dragon forms, seats from 0x... of 1ST_READ.PRG; missing: E03END (no E03END.CGB)</c>
-    /// or <c>E03CMN &lt;n&gt;; no colours for modes 0 and 4: the disc has no EPISODE3.PRG; left out: mode 0 &lt;n&gt;, mode 4 &lt;n&gt;; no floor and canopy: the disc has no EPISODE3.PRG; no dragons: the disc has no DRA01A.MDB</c>.
+    /// the reticle's frame list or why there is none, and the files missing or with no textures, for example
+    /// <c>E03CMN &lt;n&gt;, E03B0N0 &lt;n&gt;; colour table at 0x... of EPISODE3.PRG (table &lt;i&gt; of &lt;n&gt;), &lt;n&gt; blocks; floor and canopy from EPISODE3.PRG: cells at 0x..., maps at 0x... and 0x..., colours at 0x... and 0x...; &lt;n&gt; dragon forms, seats from 0x... of 1ST_READ.PRG; reticle from the frame list at 0x... of 1ST_READ.PRG; missing: E03END (no E03END.CGB)</c>
+    /// or <c>E03CMN &lt;n&gt;; no colours for modes 0 and 4: the disc has no EPISODE3.PRG; left out: mode 0 &lt;n&gt;, mode 4 &lt;n&gt;; no floor and canopy: the disc has no EPISODE3.PRG; no dragons: the disc has no DRA01A.MDB; no reticle: the disc has no COMMON.CGB</c>.
     /// </summary>
     public string Details()
     {
@@ -100,6 +104,7 @@ public sealed record ExtractionResult(SaturnHeader Source, IReadOnlyList<DiscFil
 
         parts.Add(PlaneLine());
         parts.Add(DragonLine());
+        parts.Add(ReticleLine());
         if (Missing.Count > 0)
         {
             parts.Add("missing: " + string.Join(", ", Missing.Select(m => $"{m.Name} (no {m.Absent})")));
@@ -121,6 +126,9 @@ public sealed record ExtractionResult(SaturnHeader Source, IReadOnlyList<DiscFil
 
     /// <summary>One line, with no full stop: the dragons written (<see cref="PdzDecoding.DragonSources.Describe"/>), or <c>no dragons: &lt;notice&gt;</c>.</summary>
     public string DragonLine() => DragonSources?.Describe() ?? $"no dragons: {DragonNotice}";
+
+    /// <summary>One line, with no full stop: the reticle's frame list (<see cref="PdzDecoding.ReticleSources.Describe"/>), or <c>no reticle: &lt;notice&gt;</c>.</summary>
+    public string ReticleLine() => ReticleSources?.Describe() ?? $"no reticle: {ReticleNotice}";
 }
 
 /// <summary>What <see cref="Extraction.Run"/> is doing when it reports progress.</summary>
@@ -150,12 +158,12 @@ public readonly record struct ExtractionProgress(ExtractionStage Stage, string? 
 /// <c>EPISODE3.PRG</c>'s upload table fills (see <see cref="ColourBanks"/>), then <c>manifest.json</c>
 /// listing them (see <see cref="Manifest"/>), through the staging folder of the contract's
 /// "What extraction writes" (see <see cref="StagingFolder"/>). The ten dragon forms and the ridden one go the same way,
-/// as <c>.glb</c> files (see <see cref="Dragons"/>).
+/// as <c>.glb</c> files (see <see cref="Dragons"/>), and the reticle's four frames as PNGs (see <see cref="Reticle"/>).
 /// </summary>
 public static class Extraction
 {
-    /// <summary>The library's version, as the manifest's <c>generator</c> gives it: <c>pdz-extract 0.5</c>.</summary>
-    public const string Version = "0.5";
+    /// <summary>The library's version, as the manifest's <c>generator</c> gives it: <c>pdz-extract 0.6</c>.</summary>
+    public const string Version = "0.6";
 
     /// <summary>
     /// The staging folder inside the output folder, fixed by the asset contract: extraction writes
@@ -188,7 +196,8 @@ public static class Extraction
     /// come from the same <c>EPISODE3.PRG</c>, read once, and are written as <see cref="FloorPath"/> and
     /// <see cref="CanopyPath"/> with the textures; a disc whose planes cannot be found or unpacked still has
     /// its textures written, and the result says why. The dragon forms (see <see cref="Dragons"/>) are written
-    /// as <see cref="Dragons.FormPath"/>, and the ridden one as <see cref="Dragons.RidePath"/>, with them, on the same terms: all or, with a notice, none. Every texture of every file is decoded before any file is written, so a decoding error
+    /// as <see cref="Dragons.FormPath"/>, and the ridden one as <see cref="Dragons.RidePath"/>, with them, on the same terms: all or, with a notice, none.
+    /// So are the reticle's four frames (see <see cref="Reticle"/>), as <see cref="Reticle.FramePath"/>. Every texture of every file is decoded before any file is written, so a decoding error
     /// writes nothing. The PNGs and models, then <c>manifest.json</c> listing them, are written into
     /// <see cref="StagingFolder"/> inside <paramref name="outputFolder"/>, which is emptied first (so a
     /// leftover from an interrupted run is cleared); only when every one is written are they moved into
@@ -216,6 +225,8 @@ public static class Extraction
         string? planeNotice;
         DragonModels? dragons = null;
         string? dragonNotice = null;
+        ReticleImages? reticle = null;
+        string? reticleNotice = null;
         int count = TextureFiles.Count;
         using (DiscImage disc = DiscImage.OpenImage(imagePath))
         {
@@ -254,6 +265,7 @@ public static class Extraction
             if (decoded.Count > 0)
             {
                 (dragons, dragonNotice) = Dragons.FromDisc(disc);
+                (reticle, reticleNotice) = Reticle.FromDisc(disc);
             }
         }
 
@@ -303,6 +315,16 @@ public static class Extraction
                 }
             }
 
+            if (reticle != null)
+            {
+                Directory.CreateDirectory(Path.Combine(staging, Reticle.Folder));
+                foreach ((ExtractedFile file, byte[] png) in reticle.Files)
+                {
+                    File.WriteAllBytes(Path.Combine(staging, file.Path), png);
+                    entries.Add(new ManifestEntry(file.Id, file.Path, png));
+                }
+            }
+
             if (dragons != null)
             {
                 Directory.CreateDirectory(Path.Combine(staging, Dragons.ModelFolder));
@@ -338,6 +360,15 @@ public static class Extraction
                 }
             }
 
+            if (reticle != null)
+            {
+                Directory.CreateDirectory(Path.Combine(outputFolder, Reticle.Folder));
+                foreach ((ExtractedFile file, _) in reticle.Files)
+                {
+                    File.Move(Path.Combine(staging, file.Path), Path.Combine(outputFolder, file.Path), overwrite: true);
+                }
+            }
+
             if (dragons != null)
             {
                 Directory.CreateDirectory(Path.Combine(outputFolder, Dragons.ModelFolder));
@@ -364,7 +395,8 @@ public static class Extraction
         return new ExtractionResult(header, decoded.Select(d => d.Result).ToList(), missing,
             Path.GetFullPath(Path.Combine(outputFolder, ImageFolder)), colours, notice, manifestPath,
             planeFiles.Select(p => p.File).ToList(), planes?.Sources, planeNotice,
-            dragons?.Files.Select(f => f.File).ToList() ?? new List<ExtractedModel>(), dragons?.Sources, dragonNotice);
+            dragons?.Files.Select(f => f.File).ToList() ?? new List<ExtractedModel>(), dragons?.Sources, dragonNotice,
+            reticle?.Files.Select(f => f.File).ToList() ?? new List<ExtractedFile>(), reticle?.Sources, reticleNotice);
     }
 
     /// <summary>Makes <paramref name="folder"/> an empty folder, removing whatever was there.</summary>

@@ -126,7 +126,7 @@ public sealed class ExtractionLinesTests
         Assert.Equal(new[]
         {
             "The dragons were not extracted: the disc has no DRA05E.MDB. The dragon ridden is the placeholder; the rest was extracted.",
-        }, ExtractionLines.LeftOut(null, "the disc has no DRA05E.MDB"));
+        }, ExtractionLines.LeftOut(null, "the disc has no DRA05E.MDB", null));
     }
 
     [Fact]
@@ -135,21 +135,38 @@ public sealed class ExtractionLinesTests
         Assert.Equal(new[]
         {
             "The floor and canopy were not extracted: the disc has no EPISODE3.PRG. They show their placeholders; the rest was extracted.",
-        }, ExtractionLines.LeftOut("the disc has no EPISODE3.PRG", null));
+        }, ExtractionLines.LeftOut("the disc has no EPISODE3.PRG", null, null));
+    }
+
+    [Fact]
+    public void LeftOut_ReticleMissing_NamesTheReticleAndTheNotice()
+    {
+        Assert.Equal(new[]
+        {
+            "The reticle was not extracted: the disc has no COMMON.CGB. The reticle is the placeholder ring; the rest was extracted.",
+        }, ExtractionLines.LeftOut(null, null, "the disc has no COMMON.CGB"));
     }
 
     [Fact]
     public void LeftOut_BothMissing_FloorAndCanopyFirst()
     {
-        IReadOnlyList<string> lines = ExtractionLines.LeftOut("p", "d");
+        IReadOnlyList<string> lines = ExtractionLines.LeftOut("p", "d", null);
 
         Assert.Equal(new[] { ExtractionLines.NoFloorAndCanopy("p"), ExtractionLines.NoDragons("d") }, lines);
     }
 
     [Fact]
+    public void LeftOut_AllMissing_FloorAndCanopyThenDragonsThenReticle()
+    {
+        IReadOnlyList<string> lines = ExtractionLines.LeftOut("p", "d", "r");
+
+        Assert.Equal(new[] { ExtractionLines.NoFloorAndCanopy("p"), ExtractionLines.NoDragons("d"), ExtractionLines.NoReticle("r") }, lines);
+    }
+
+    [Fact]
     public void LeftOut_AllWritten_NoLine()
     {
-        Assert.Empty(ExtractionLines.LeftOut(null, null));
+        Assert.Empty(ExtractionLines.LeftOut(null, null, null));
     }
 
     [Fact]
@@ -161,7 +178,7 @@ public sealed class ExtractionLinesTests
     [Fact]
     public void WithExtractionLeftOut_NothingElseToSay_IsAProblemBoard()
     {
-        LaunchReport report = LaunchReport.Nothing.WithExtractionLeftOut(ExtractionLines.LeftOut(null, "DRA03C: bad"));
+        LaunchReport report = LaunchReport.Nothing.WithExtractionLeftOut(ExtractionLines.LeftOut(null, "DRA03C: bad", null));
 
         Assert.Equal(LaunchReportKind.Problems, report.Kind);
         Assert.Equal(new[]
@@ -176,11 +193,12 @@ public sealed class ExtractionLinesTests
     {
         LaunchReport failed = LaunchReport.Failed("/files", "one", Enumerable.Range(0, 10).Select(i => $"problem {i}"));
 
-        LaunchReport report = failed.WithExtractionLeftOut(ExtractionLines.LeftOut("p", "d"));
+        LaunchReport report = failed.WithExtractionLeftOut(ExtractionLines.LeftOut("p", "d", "r"));
 
         Assert.Equal(ExtractionLines.NoFloorAndCanopy("p"), report.ShownLines[1]);
         Assert.Equal(ExtractionLines.NoDragons("d"), report.ShownLines[2]);
-        Assert.Equal(failed.Heading, report.ShownLines[3]);
+        Assert.Equal(ExtractionLines.NoReticle("r"), report.ShownLines[3]);
+        Assert.Equal(failed.Heading, report.ShownLines[4]);
         Assert.Equal(failed.Problems, report.Problems);
     }
 }

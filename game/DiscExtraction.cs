@@ -59,7 +59,7 @@ public sealed class DiscExtraction
 
     /// <summary>
     /// Once finished, the launch report's lines for the parts a successful extraction left out, the floor
-    /// and canopy or the dragons (see <see cref="ExtractionLines.LeftOut"/>); empty when all was written,
+    /// and canopy, the dragons or the reticle (see <see cref="ExtractionLines.LeftOut"/>); empty when all was written,
     /// or when extraction failed or wrote nothing. The disc image is still deleted in release mode.
     /// </summary>
     public IReadOnlyList<string> LeftOut { get; private set; } = Array.Empty<string>();
@@ -211,7 +211,7 @@ public sealed class DiscExtraction
         GD.Print($"{AssetFolder.LogTag} extracted {result.Files.Count} textures from {result.DiscFilesWritten} disc files " +
             $"of {result.Source.Product} {result.Source.Version} into {result.Folder}, listed in {result.ManifestPath}, " +
             $"in {seconds} s ({result.Details()})");
-        LeftOut = ExtractionLines.LeftOut(result.PlaneNotice, result.DragonNotice);
+        LeftOut = ExtractionLines.LeftOut(result.PlaneNotice, result.DragonNotice, result.ReticleNotice);
     }
 
     /// <summary>The disc image's product and version from its Saturn header, or null when it cannot be read.</summary>

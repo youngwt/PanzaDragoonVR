@@ -870,7 +870,7 @@ public sealed class DragonsTests : IDisposable
 
     /// <summary>
     /// Everything extraction writes from a synthetic disc with textures, the floor and canopy, the ten forms
-    /// and the ride with their wing beats, as one SHA-256, recorded beside <see cref="Extraction.Version"/> in
+    /// and the ride with their wing beats, and the reticle's four frames, as one SHA-256, recorded beside <see cref="Extraction.Version"/> in
     /// <c>expected/extraction-output.sha256</c> as <c>&lt;version&gt; &lt;sha256&gt;</c>. Output that changes
     /// while the version stays the same fails, because release mode trusts the version to say when to
     /// extract again; a new version fails until it is recorded with <c>PDZ_RECORD_EXPECTED=1</c>.
@@ -880,10 +880,12 @@ public sealed class DragonsTests : IDisposable
     {
         string cue = WithBeatingForms(new SyntheticDisc { Product = "GS-9049", Version = "V1.001" }
             .With("E03B0N0.MDB", Mdb(Record())).With("E03B0N0.CGB", Cgb())
-            .With("EPISODE3.PRG", SyntheticPlanes.PlaneProgram())).WriteCue(_folder);
+            .With("EPISODE3.PRG", SyntheticPlanes.PlaneProgram()).With(Reticle.SpriteFile, SyntheticReticle.Cgb()),
+            firstRead: SyntheticReticle.WithList).WriteCue(_folder);
         ExtractionResult result = Run(cue);
         Assert.Equal(2, result.PlaneFiles.Count);
         Assert.Equal(11, result.ModelFiles.Count);
+        Assert.Equal(4, result.ReticleFiles.Count);
 
         string line = $"{Extraction.Version} {OutputHash(Path.Combine(_folder, "out"))}\n";
         if (Environment.GetEnvironmentVariable("PDZ_RECORD_EXPECTED") == "1")

@@ -336,9 +336,10 @@ internal static class SyntheticDragon
     /// <summary>
     /// Adds ten forms of <see cref="Body(int)"/> (or <paramref name="body"/>), each with its beat's <c>.MTB</c>,
     /// and a <c>1ST_READ</c> with the seat and motion tables, leaving out the file named <paramref name="without"/>.
-    /// <paramref name="slot"/> may change a form's slot 0.
+    /// <paramref name="slot"/> may change a form's slot 0, and <paramref name="firstRead"/> the whole <c>1ST_READ</c>.
     /// </summary>
-    public static SyntheticDisc WithBeatingForms(SyntheticDisc disc, Func<int, TestNode>? body = null, Func<int, MotionSlot, MotionSlot>? slot = null, string? without = null)
+    public static SyntheticDisc WithBeatingForms(SyntheticDisc disc, Func<int, TestNode>? body = null, Func<int, MotionSlot, MotionSlot>? slot = null, string? without = null,
+        Func<byte[], byte[]>? firstRead = null)
     {
         string[] absent = without == null ? Array.Empty<string>() : new[] { without };
         var roots = new List<uint>();
@@ -355,7 +356,8 @@ internal static class SyntheticDragon
             Add(disc, name + ".MTB", mtb, absent);
         }
 
-        Add(disc, Dragons.SeatFile, FirstRead(roots, slots), absent);
+        byte[] seats = FirstRead(roots, slots);
+        Add(disc, Dragons.SeatFile, firstRead?.Invoke(seats) ?? seats, absent);
         return disc;
     }
 

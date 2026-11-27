@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using PdzDecoding;
 
-// pdz-extract <disc.cue|disc.iso> <output folder>: writes the textures and dragon forms the game extracts on the headset,
+// pdz-extract <disc.cue|disc.iso> <output folder>: writes the textures, dragon forms and reticle the game extracts on the headset,
 // and the manifest listing them, with the same names and bytes, into a folder on the PC. See tools/README.md.
 
 const string Tool = "pdz-extract";
@@ -25,6 +25,8 @@ if (args.Length == 1 && args[0] is "-h" or "--help")
     Console.WriteLine($"It writes the ten dragon forms as {Dragons.FormPath(1)} to {Dragons.FormPath(Dragons.FormFiles.Count)},");
     Console.WriteLine($"and form {Dragons.RideForm} again as {Dragons.RidePath};");
     Console.WriteLine("when any cannot be decoded or their seats cannot be found, none are written and a notice says why.");
+    Console.WriteLine($"It writes the reticle's {Reticle.Frames} frames from {Reticle.SpriteFile} as {Reticle.FramePath(0)} to {Reticle.FramePath(Reticle.Frames - 1)};");
+    Console.WriteLine($"when its frame list in {Reticle.ListFile} cannot be found or a frame cannot be decoded, none are written and a notice says why.");
     return 0;
 }
 
@@ -53,6 +55,7 @@ try
         ? $"{Tool}: {result.PlaneLine()}"
         : $"{Tool}: {result.PlaneLine()}; the game keeps its placeholders for them");
     Console.WriteLine($"{Tool}: {result.DragonLine()}");
+    Console.WriteLine($"{Tool}: {result.ReticleLine()}");
     if (!result.WroteAnything)
     {
         Console.WriteLine($"{Tool}: found no textures to write: nothing written");
@@ -68,6 +71,11 @@ try
         if (result.ModelFiles.Count > 0)
         {
             Console.WriteLine($"{Tool}: wrote {result.DragonSources!.Forms} dragon forms as {result.ModelFiles[0].Path} to {result.ModelFiles[result.DragonSources.Forms - 1].Path}, and form {Dragons.RideForm} as {Dragons.RidePath}");
+        }
+
+        if (result.ReticleFiles.Count > 0)
+        {
+            Console.WriteLine($"{Tool}: wrote the reticle's {result.ReticleFiles.Count} frames as {result.ReticleFiles[0].Path} to {result.ReticleFiles[^1].Path}");
         }
 
         Console.WriteLine($"{Tool}: wrote {result.ManifestPath} listing {result.AssetCount} assets");
