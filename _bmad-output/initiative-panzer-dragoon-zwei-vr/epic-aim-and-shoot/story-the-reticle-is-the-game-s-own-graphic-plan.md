@@ -126,3 +126,4 @@ Quick lens, one pass: 1 medium and 2 low patched; 1 rejected; 1 not a code findi
 **Manual checks (if no CLI):**
 - Headset (the author): the game's own reticle at rest, orange-red over a cube, stepping to red while locking, red marks; 90 Hz.
 - 2026-11-27, the author in the headset (`e34a8ba`, then the black edge): "white at rest, turns orange on hover"; "didn't notice it step through colours on lock on", the step to red taking under a tenth of a second and following the orange-red tint, and then "don't worry about the stepping", accepting it as built; on the black edge, "edge looks fantastic". The log read `PDZ-FPS target=90 avg=90.0`. Not yet remarked on: the lock marks showing the red frame.
+- 2026-11-27, the author (`cd48378`): "lgtm", on the lock marks showing the red frame with its black edge.
