@@ -200,7 +200,7 @@ tools/test.sh --filter FrameStats     # extra arguments go to `dotnet test`; onl
 
 With a filter, each C# project runs it, so the one with no matching test says so; that is not a failure.
 
-The Python tests cover the scripts in `tools/`, at present the manifest writer, the test model writer, the shared asset-rule cases, `plane_probe.py`'s unpacker and `sprite_probe.py`'s VDP1 command-list walk and frame-list search. They use `unittest` from the standard library and work in temporary folders.
+The Python tests cover the scripts in `tools/`, at present the manifest writer, the test model writer, the shared asset-rule cases, `plane_probe.py`'s unpacker, `sprite_probe.py`'s VDP1 command-list walk and frame-list search, and `sound_probe.py`'s area maps, tone and sequence banks, pitch, WAV writing and mix. They use `unittest` from the standard library and work in temporary folders.
 
 `tests/GameLogic.Tests/` covers the game's logic that needs no engine types, which lives in `game/Logic/`. They include the game's own reading of the manifest, its check of a model file (`game/Logic/GlbCheck.cs`), the development and release mode decision and the deletion of the disc image (`game/Logic/ExtractionMode.cs`), with a case for each: development mode, release mode on a first launch, a folder already extracted from the same disc by this extractor or by another version of it, or from a different disc, a failed extraction or one that wrote nothing (the image kept), the generator the game passes held to the library's, no disc, a deletion failing and a hand-written manifest; the tuning file (`game/Logic/Tuning.cs`: the built-in values, each setting read, out of range or of the wrong type, `tools/tuning.example.json` matching the built-ins, the file written reading back the same and a failed save keeping the old file), the development mode's tuning list (`game/Logic/TuningMenu.cs`), the dragon's seat under the head with the tuning's offsets and scale, in either order (`game/Logic/SeatPlacement.cs`), the planes' scroll (`game/Logic/PlaneScroll.cs`) and the launch report board (`game/Logic/LaunchReport.cs`). That project compiles those files itself and does not reference Godot; it references the decoding library for the tests only, so they can check the game's strings against the library's, and `game/Logic/` itself uses neither. The first run downloads xUnit from NuGet into `~/.nuget`. Build output goes to `bin/` and `obj/` inside each test project, both git-ignored.
 
@@ -739,3 +739,11 @@ python3 tools/sprite_probe.py "rom/JP/Panzer Dragoon II Zwei (Japan) (Track 1).b
 ```
 
 It takes the same disc images, needs the state folder, writes only inside `extracted/` (each reticle frame, the reticle as the state holds it, the lock-on marker and a 4x sheet, as PNGs), prints `identical` for each comparison that matches, and exits 1 if one differs. `-h` prints its usage.
+
+`sound_probe.py` reads the sound files (spike, ticket 10): it matches each `.SND` file to its area map in `AREAMAP.SND`, splits one file (`EPISODE3.SND` unless `--file` names another) into its tone banks and sequence banks and lists every voice, layer and song, and, with the state folder, compares the file with the save state's sound RAM byte for byte, names the voice and note each sound slot is playing, and prints the game's sound effect table. See `zwei-disc-formats.md`, "Sound":
+
+```sh
+python3 tools/sound_probe.py "rom/JP/Panzer Dragoon II Zwei (Japan) (Track 1).bin" extracted/sound-probe-jp extracted/state_e03
+```
+
+It takes the same disc images, writes only inside `extracted/` (for each song of every sequence bank but bank 0, the music, the sample of each layer its first note sounds, as a WAV at the rate that note plays it, and a rough mix of the whole song with no envelope or effects; with the state, the sound RAM as `scsp_ram.bin`), prints `identical` for each part that matches the state, and for each that differs prints `sound_probe: error: <what> differs from the state` and exits 1. `-h` prints its usage. Leave out the state folder to list and write only.

@@ -1,6 +1,6 @@
 # Zwei disc formats
 
-What is known about the disc as of 2026-11-27 (first written 2026-10-06), worked out from the image and one Episode 3 save state. "By eye" means confirmed only by looking at the output.
+What is known about the disc as of 2026-11-28 (first written 2026-10-06), worked out from the image and one Episode 3 save state. "By eye" means confirmed only by looking at the output.
 
 ## Disc
 
@@ -14,7 +14,8 @@ What is known about the disc as of 2026-11-27 (first written 2026-10-06), worked
 |-------|-------|-------|
 | `EPISODE3.PRG` | Episode 3 code; loads the `E03*` and `COMMON` pairs by name. Also holds the floor and canopy planes, packed (0x3FDAC to 0x52ACB), which make up most of the high-entropy region (about 0x40000 to 0x53FFF) | Loads at 0x06080000; mostly undisassembled |
 | `EPISODE3.DAT` | Repeating 3x4 matrices in 4.12 fixed point (rotation plus position) | Looks like recorded motion; what it drives is unknown |
-| `EPISODE3.SND`, `E3BOSS.SND` | Sound | Unexamined |
+| `AREAMAP.SND`, `*.SND` | Sound: Sega's standard sound driver's area maps, and one file per part of the game with its tone and sequence banks | `EPISODE3.SND` worked out and confirmed against the state; the gun's shot a lead, to be confirmed by ear (see Sound) |
+| `COMMON.DAT` | Loads at 0x00200000 (work RAM low). Holds the sound effect tables, among other things | Confirmed: the whole file equals the state's work RAM low from 0x200000 (see Sound); the rest not looked at |
 | `E03CMN`, `E03B0N0`..`E03B1N2`, `E03BOSS`, `E03END` (`.MDB` + `.CGB`) | Episode 3 models and textures | Textures decoded; geometry in the second layout (see Models) |
 | `DRA01A`..`DRA10J` (`.MDB`, `.CGB`, `.MTB`) | The ten dragon forms | Textures and geometry worked out (see Models); `.MTB` is the forms' motion, worked out (see Motion) |
 | `DRAnnE01`..`E07.GRB` | Per-corner shading words, 8 bytes a polygon | Confirmed for Episode 3 and `DRA09I`: the game points the models at `E03` (see Shading) |
@@ -398,6 +399,117 @@ All lead: the save state has no target locked, so nothing here is compared with 
 - Which button bit 3 is, and what mode 4 is.
 - The lock-on marker on screen: needs a save state with a target locked, then `sprite_probe.py` can compare it as it does the reticle.
 
+## Sound
+
+Found 2026-11-28 (spike, ticket 10), from the files, the Episode 3 save state and the code in Ghidra. **Confirmed** and **lead** as in Models. Addresses are the JP disc's unless named. `tools/sound_probe.py` repeats the comparisons with the state's sound RAM and slots, the walk of the songs to their ends, and the search of `COMMON.DAT` for the state's effect table, and writes the WAVs; run on the PAL ISO it also gives the PAL comparisons and WAVs. Done only by the throwaway scripts in `extracted/sound-spike/` (git-ignored), with the Ghidra decompilations: `COMMON.DAT` as a whole against work RAM low, the search of every `.SND` file for the shot's sample and song, the comparison of each `.SND` file between the two discs, and the search for the moved PAL code addresses.
+
+The answer in short: the game uses Sega's standard sound driver (1ST_READ's sound set-up, 0x0603CD48, loads `SDDRVS.TSK` and `AREAMAP.SND` by name). Each `.SND` file is a straight copy of the sound RAM from 0xB000 up: sequence banks, tone banks, the DSP program and its work area, as `AREAMAP.SND` lays them out. Tones are plain signed PCM, 8- or 16-bit, mono, uncompressed. The gun's shot is, by the code that fires it, sound effect 0: sequence bank 1, song 0, which plays tone bank 1's voice 1 at note 48. That voice is one 16-bit sample of 3,333 samples, sounded twice at once (two layers, base notes 72 and 70, so 11,025 Hz and 12,375 Hz), with a slow attack, a release when the note's gate ends after about 155 ms, and a send to the DSP's effects. So it is a shaped voice, not a plain sample. The author is to confirm by ear that it is the gun.
+
+### Where each file loads
+
+- `AREAMAP.SND` holds 16 maps, each a list of 8-byte areas ending in 0xFF: a byte of type (high nibble: 0 tone bank, 1 sequence bank, 2 DSP program, 3 DSP work RAM) and bank number (low nibble), a 24-bit sound RAM address, a flag byte (0x80 once loaded) and a 24-bit size. Lead for the meaning of the types and the flag: Sega's driver; they fit everything below.
+- Every map starts at 0xB000, and each `.SND` file is the bytes from there to the end of its map's last area: the sizes pick one map for each of the 16 files (`COMMON.SND` and `EPISODE1.SND`, the same size, fit maps 0 and 1, which are the same). `EPISODE3.SND` is map 4.
+- Confirmed: in the state the driver holds map 4 at sound RAM 0x500 with every flag 0x80, and every area of `EPISODE3.SND` but the DSP work RAM equals the state's sound RAM byte for byte (sound RAM is Mednafen's `SCSP` `RAM`, swapped to Saturn order as the other regions are):
+
+| Area | Sound RAM | `EPISODE3.SND` | Size | State |
+|------|-----------|----------------|------|-------|
+| Sequence bank 0 (the music) | 0x0B000 | 0x00000 | 0x7000 | Confirmed |
+| Tone bank 0 (the music's instruments) | 0x1B000 | 0x10000 | 0x30000 | Confirmed |
+| Sequence bank 1 (common effects) | 0x4B000 | 0x40000 | 0x4F0 | Confirmed |
+| Tone bank 1 | 0x4B4F0 | 0x404F0 | 0xE000 | Confirmed |
+| DSP work RAM | 0x5A000 | 0x4F000 | 0x10100 | Not compared: the DSP writes it (its echo buffer) |
+| Tone bank 2 (Episode 3's effects) | 0x6A100 | 0x5F100 | 0x13000 | Confirmed |
+| Sequence bank 2 | 0x7D100 | 0x72100 | 0x500 | Confirmed |
+| DSP program | 0x7D600 | 0x72600 | 0x540 | Confirmed |
+
+- `E3BOSS.SND` is map 5, laid out the same way at other addresses; not compared (the state is not at the boss).
+
+### Tone banks
+
+Big-endian, offsets from the bank's start.
+
+- Header: four word offsets (the mixer, velocity, pitch envelope and pitch LFO tables, in that order), then one word offset per voice up to the first table. Tone bank 1 has 18 voices, bank 2 has 22, bank 0 has 9. Lead for the tables' names (Sega's driver); none of them is read.
+- A voice is a 4-byte header, whose byte 2 is the number of layers minus 1, then 32 bytes per layer.
+- A layer, with the words that match the sound chip's slot registers (confirmed: for all 32 of the state's slots, which hold 9 different layers, the words marked confirmed equal the slot's, and the start address is the bank's address plus the layer's):
+
+| Bytes | Meaning | State |
+|-------|---------|-------|
+| 0, 1 | Lowest and highest note the layer sounds for | Lead (by the drum voice's single-note layers, such as 36 to 36 on a slot playing note 36) |
+| 2, 3 | Slot word 0's low bits: loop mode (bits 6 and 5: 0 none, 1 forward), 8-bit (bit 4), start address bits 19 to 16. Bit 15 is set on some layers; its meaning is not known | Confirmed |
+| 4, 5 | Start address, low 16 bits, in bytes from the bank's start | Confirmed |
+| 6, 7 | Loop start, in samples | Confirmed |
+| 8, 9 | Loop end (LEA), in samples | Confirmed |
+| 10, 11 | Attack, decay 1, decay 2 rates and hold (slot word 4) | Confirmed |
+| 12, 13 | Release rate, decay level, key rate scaling (slot word 5) | Confirmed |
+| 14, 15 | Base total level: the driver adds to it from the note's velocity and the volume | Lead (the slot's is larger) |
+| 20, 21 | LFO (slot word 9) | Confirmed |
+| 22, 23 | DSP input select and mix level (slot word 10) | Confirmed |
+| 24 | Direct send level and pan (slot word 11's high byte) | Lead: equal on 21 slots; on the 11 playing two of the music's voices the slot's differs (lead: the song sets the pan) |
+| 25 | Base note: the note at which the sample plays at 44,100 Hz | Confirmed, below |
+| 26 | Fine tune, signed, in 1/256 of a semitone | Lead: the one playing layer with one (+126) fits only this unit |
+| 27 to 31 | Indexes into the velocity, pitch envelope and LFO tables | Lead |
+
+- Pitch. Confirmed: the sound chip steps `2^OCT * (1 + FNS / 1024)` samples per output sample at 44,100 Hz, and for every slot the state is playing, `12 * log2` of that, plus the layer's base note, less its fine tune, is a whole note to within 0.01. So a note plays a layer's sample at `44100 * 2^((note - base note + fine / 256) / 12)` Hz.
+- Length. Lead: a sample is LEA samples long from its start address. Samples sit back to back with 0 to 4 bytes between, and one ends exactly where the next starts if it is LEA long.
+- Sample format: signed PCM, big-endian for 16-bit, mono, no compression. Confirmed by the slot registers (the 8-bit bit and the addresses) and by the files being raw sound RAM; that it is not ADPCM or any packing is a lead from the data (the chip has no other format).
+
+### Sequence banks and songs
+
+- A bank is a word count of songs, then a long offset for each. A song is a header (word ticks per beat, word number of tempo events, word offset of its events, word offset of the tempo loop), the tempo events (8 bytes each: a long step count, a long tempo in microseconds a beat; every effect has one, 500,000, so 120 beats a minute), then one stream of events ending in 0x83.
+- Events, as Sega's driver's format (lead, but confirmed in its effect: walking every song of sequence banks 1 and 2 this way ends exactly at the next song's start, or at the bank's zero fill, on all 35): 0x00 to 0x7F a note (low nibble the channel, 0x40 adds 0x100 to the gate and 0x20 0x100 to the delta), then note, velocity, gate and delta; 0x81 a reference (3 bytes, not followed); 0x82 one byte; 0x88 to 0x8B add 0x200, 0x800, 0x1000, 0x2000 to the next gate; 0x8C to 0x8F add 0x100, 0x200, 0x800, 0x1000 to the next delta; 0xA0 to 0xBF and 0xE0 to 0xEF two bytes and a delta; 0xC0 to 0xDF one byte and a delta. Control change 0x20 picks the tone bank and a program change the voice. The music (sequence bank 0) does not parse with these rules alone; it is not needed. Some songs in other files (for example `COMMON.SND`'s sequence bank 2, songs 8 and 9) do not parse either; not looked at.
+- Every effect in sequence bank 1 picks tone bank 1, and in sequence bank 2 tone bank 2.
+
+### Sound effects
+
+- The game asks for an effect by number through 0x0603D044 (number, mode, two more bytes; mode 1 plays it). It reads a table of 4-byte entries: sequence bank, song, 0, and a fixed control number plus 1, or 0 to take a free one from 3 to 7. Then 0x0603D664 sends the driver's command 1 (start a song: control number, bank, song) through a 64-entry queue (0x0603D502) to the command blocks at sound RAM 0x700. Lead, from the code.
+- The table. Confirmed: the long at 0x0607EC64 (read by 0x0603D664) points at a record in work RAM low whose long at +4 is the table (0x002056B0) and word at +10 its length (36); `COMMON.DAT` equals the state's work RAM low from 0x200000, so the table is `COMMON.DAT` 0x56B0. The same 144 bytes are at five other places in `COMMON.DAT` (tables for other parts of the game, lead). For Episode 3: effects 0 to 21 are sequence bank 1 songs 0 to 21, 22 is the music (bank 0 song 0), and 23 to 35 are sequence bank 2 songs 0 to 12.
+- In the state the command block at sound RAM 0x700 holds command 1's parameters for control 7, bank 1, song 3 (the command byte already cleared by the driver; lead), and slot 5 is keyed on, 107 samples into tone bank 1 voice 4 at note 50, song 3's first note (confirmed: the slot's registers equal that layer's).
+
+What plays which effect, by the code (all leads):
+
+| Effect | Song | Played by | Read as |
+|--------|------|-----------|---------|
+| 0 | Bank 1 song 0: voice 1, note 48, gate 119 | 0x060229E8, the player's update: when the fire countdown (object + 0x2D0) runs out and a shot is queued (+ 0x2CF, set by input bit 0x80, or by bit 0x100 held), it calls 0x0601868E, which adds one to the byte at + 0xA0 of the object at 0x0607CC2C (0x060E0490 in the state), then plays effect 0 | **The gun's shot** |
+| 1 | Bank 1 song 1 | The lock-on marker's object (0x06015508's caller, at 0x0601548A) | A lock-on sound |
+| 2 | Bank 1 song 2 | 0x06015230, which makes a lock-on marker for a target and adds to the target's lock count (+ 0x3C), unless its mode is 2 | A lock-on sound |
+| 3 | Bank 1 song 3: voice 4, notes 50 and 55 | 0x06021168, with the dragon's object (0x0607CC44): in the wing beat (motion slot 0) once the phase passes 22, and in slots 3 and 4 once it passes 5 | The wing flap. The state fits: phase 25.0 in slot 0, and effect 3 just started |
+| 5, 6 | Bank 1 songs 5, 6 | 0x060229E8, when the player is hit: 6 above a damage threshold, 5 below | Hit sounds |
+| 7 | Bank 1 song 7 | 0x060229E8, when the player's health falls below 0, or when input bits 0x800, 1, 2 and 4 are all held | A death sound |
+| 18 | Bank 1 song 18 | 0x06021168, in motion slot 5 (wings held up) once the phase reaches 9, or when a second phase it reads is 20 | A wing sound |
+| 10, 12, 13, 15, 19, 20, 21 | Bank 1 | 1ST_READ calls with a fixed number at 0x060093D4, 0x0601E22C, 0x06008BAE, 0x06008BC2, 0x060236E0, 0x060237DA, 0x06009582 | Not followed (13 and 15 follow button tests: lead, menu sounds) |
+| 23 up | Bank 2 | `EPISODE3.PRG`, 68 calls with fixed numbers from 23 | Episode 3's own effects, not followed |
+
+- Effects 4, 8, 9, 11, 14, 16 and 17 have no call with a fixed number found (other callers pass the number from an object, 0x0603DB94).
+
+### The gun's shot
+
+- File and place: `EPISODE3.SND`, tone bank 1 (file 0x404F0), voice 1, both layers at bank offset 0x333C (file 0x4382C, sound RAM 0x4E82C): one 16-bit sample, LEA 0xD05 (3,333 samples), no loop. The bank's sequence 1, song 0, is one note: note 48, velocity 127, gate 119 ticks (at 384 ticks a beat and 120 beats a minute, 155 ms), after two ticks of set-up.
+- Layer 0: base note 72, so 11,025 Hz at note 48 (0.30 s); attack rate 23, no decay, release rate 16, total level 12, DSP mix level 1. Layer 1: base note 70, 12,375 Hz (0.27 s); attack rate 17, the rest the same but DSP mix level 2. Both send fully to the direct output, panned centre. Read from the bank; the shot is not playing in the state, so none of this is compared with a slot.
+- So the game plays the sample twice at once, two semitones apart, each with its own attack, cuts both at the gate's end with a release, and sends both to the DSP (lead: a reverb or echo, by the DSP work area's size; its program is not read).
+- The same voice 1 sample and the same sequence bank 1 song 0 are in every `.SND` file but `AREAMAP.SND` and `INTER12.SND` (confirmed by searching the files for their bytes), so the shot is the same throughout the game.
+- `sound_probe.py` writes `EPISODE3_seq1_song00_v01_key48_L0.wav` (11,025 Hz) and `_L1.wav` (12,375 Hz), the plain sample at each layer's rate, and `_mix.wav`, both layers together for the gate's length with no envelope or DSP. The author's short list to listen to, in `extracted/sound-probe-jp/`: effect 0 (`EPISODE3_seq1_song00_*`), then effects 2 and 1 (`song02`, `song01`) and 3 (`song03`), to rule out the lock-on and the wing flap.
+
+### Is story 11 feasible as written?
+
+- As written (the shot as a plain sample written as a WAV in the contract's subset): yes. The sample is plain 16-bit PCM, mono, in `EPISODE3.SND` (and the other files) with no packing, and at layer 0's rate, 11,025 Hz, it is inside 8,000 to 48,000 Hz. Writing it needs only the byte order swapped and a WAV header, which is byte-for-byte the same on every runtime. It can be found without fixed offsets: `AREAMAP.SND`'s map that fits the file's size, tone bank 1, the voice that sequence bank 1's song 0 plays, and the layer's base note.
+- But that is not quite the game's sound: it is one of the two layers, at full length, with no attack, no cut at 155 ms, no release and no DSP. A closer copy needs no emulation of the sound chip as a whole: the library could mix both layers at their rates and apply the attack and release curves (from the chip's rate tables) over the gate, all in integer arithmetic. Only the DSP's effect would need the DSP program run. That choice is for story 11 to make with the author.
+
+### On the PAL disc
+
+- `EPISODE3.SND` is byte for byte the same on MK-81022 V1.000, and `sound_probe.py` on the PAL ISO gives the same comparisons with the state and the same WAVs, byte for byte (confirmed). Of the other `.SND` files, `AREAMAP.SND`, `EPISODE1.SND`, `INTER12.SND`, `EPISODE2.SND` and `EPISODE4.SND` differ (`EPISODE4.SND` is 1,086 bytes shorter); not looked at.
+- `COMMON.DAT` differs (as Models' "On the PAL disc" says): the effect tables are 0x160 bytes earlier, the Episode 3 one at 0x5550 (lead: the third of the six, as on JP). 1ST_READ's code moves: the request routine is at 0x0603D094 (0x50 later), the shot's code 0x06022D80 (0x44), the wing flap 0x060211AC (0x44), the lock-on 0x0601526C (0x3C), found by searching for JP's bytes. The pointer to the table's record is not the same literal on PAL; not looked for.
+
+### Ruled out
+
+- A `.SND` file as packed or with a header of its own: it is sound RAM from 0xB000 as it is.
+- Effect 3, which the state is playing, as the gun: by the code it is the wing flap, played on the wing beat's phase.
+
+### Not known
+
+- Which button input bits 0x80 and 0x100 are (lead: the fire button pressed and held).
+- What the DSP program does, the velocity and pitch envelope tables, bit 15 of layer bytes 2 and 3, and the music's event rules.
+- How the driver turns velocity and volume into the total level.
+
 ## Save states
 
 - Mednafen stores RAM, VRAM and CRAM as host-endian 16-bit words. Swap bytes in pairs to get Saturn order.
@@ -420,3 +532,5 @@ All lead: the save state has no target locked, so nothing here is compared with 
 3. Trace the VDP2 register set-up lists (0x52B58 onward) if story 3.4 needs the plane settings from the disc rather than as constants.
 4. Disassemble the Episode 3 region, then trace the code that reads `EPISODE3.DAT`.
 5. Confirm the lock-on marker against a save state with a target locked (the reticle's frames 1 to 3 should show in it too), with `tools/sprite_probe.py`.
+6. The author confirms by ear that effect 0 (`EPISODE3_seq1_song00_*` from `tools/sound_probe.py`) is the gun's shot. If it is not, or for a check that could fail: a Mednafen save state taken just after a shot in Episode 3, on which `sound_probe.py` should show two slots keyed on tone bank 1 voice 1 at note 48.
+7. Story 11: choose between the plain sample and a two-layer render with the envelope (see Sound, "Is story 11 feasible as written?").
