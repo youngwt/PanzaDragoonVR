@@ -1,6 +1,6 @@
 # Zwei disc formats
 
-What is known about the disc as of 2026-11-28 (first written 2026-10-06), worked out from the image and one Episode 3 save state. "By eye" means confirmed only by looking at the output.
+What is known about the disc as of 2026-11-30 (first written 2026-10-06), worked out from the image, one Episode 3 save state and, for the sound, one Episode 1 state taken after shots. "By eye" means confirmed only by looking at the output.
 
 ## Disc
 
@@ -403,7 +403,7 @@ All lead: the save state has no target locked, so nothing here is compared with 
 
 Found 2026-11-28 (spike, ticket 10), from the files, the Episode 3 save state and the code in Ghidra. **Confirmed** and **lead** as in Models. Addresses are the JP disc's unless named. `tools/sound_probe.py` repeats the comparisons with the state's sound RAM and slots, the walk of the songs to their ends, and the search of `COMMON.DAT` for the state's effect table, and writes the WAVs; run on the PAL ISO it also gives the PAL comparisons and WAVs. Done only by the throwaway scripts in `extracted/sound-spike/` (git-ignored), with the Ghidra decompilations: `COMMON.DAT` as a whole against work RAM low, the search of every `.SND` file for the shot's sample and song, the comparison of each `.SND` file between the two discs, and the search for the moved PAL code addresses.
 
-The answer in short: the game uses Sega's standard sound driver (1ST_READ's sound set-up, 0x0603CD48, loads `SDDRVS.TSK` and `AREAMAP.SND` by name). Each `.SND` file is a straight copy of the sound RAM from 0xB000 up: sequence banks, tone banks, the DSP program and its work area, as `AREAMAP.SND` lays them out. Tones are plain signed PCM, 8- or 16-bit, mono, uncompressed. The gun's shot is, by the code that fires it, sound effect 0: sequence bank 1, song 0, which plays tone bank 1's voice 1 at note 48. That voice is one 16-bit sample of 3,333 samples, sounded twice at once (two layers, base notes 72 and 70, so 11,025 Hz and 12,375 Hz), with a slow attack, a release when the note's gate ends after about 155 ms, and a send to the DSP's effects. So it is a shaped voice, not a plain sample. The author is to confirm by ear that it is the gun.
+The answer in short: the game uses Sega's standard sound driver (1ST_READ's sound set-up, 0x0603CD48, loads `SDDRVS.TSK` and `AREAMAP.SND` by name). Each `.SND` file is a straight copy of the sound RAM from 0xB000 up: sequence banks, tone banks, the DSP program and its work area, as `AREAMAP.SND` lays them out. Tones are plain signed PCM, 8- or 16-bit, mono, uncompressed. The gun's shot is, by the code that fires it, sound effect 0: sequence bank 1, song 0, which plays tone bank 1's voice 1 at note 48. That voice is one 16-bit sample of 3,333 samples, sounded twice at once (two layers, base notes 72 and 70, so 11,025 Hz and 12,375 Hz), with a slow attack, a release when the note's gate ends after about 155 ms, and a send to the DSP's effects. So it is a shaped voice, not a plain sample, and its pitch falls as it plays (below, "Confirmed by a save state after shots"). Confirmed by a save state taken just after firing, and by the author's ear on a render with the pitch fall (2026-11-30).
 
 ### Where each file loads
 
@@ -489,6 +489,14 @@ What plays which effect, by the code (all leads):
 - The same voice 1 sample and the same sequence bank 1 song 0 are in every `.SND` file but `AREAMAP.SND` and `INTER12.SND` (confirmed by searching the files for their bytes), so the shot is the same throughout the game.
 - `sound_probe.py` writes `EPISODE3_seq1_song00_v01_key48_L0.wav` (11,025 Hz) and `_L1.wav` (12,375 Hz), the plain sample at each layer's rate, and `_mix.wav`, both layers together for the gate's length with no envelope or DSP. The author's short list to listen to, in `extracted/sound-probe-jp/`: effect 0 (`EPISODE3_seq1_song00_*`), then effects 2 and 1 (`song02`, `song01`) and 3 (`song03`), to rule out the lock-on and the wing flap.
 
+### Confirmed by a save state after shots
+
+- 2026-11-30: a RetroArch save state (Beetle Saturn core) taken in Episode 1 just after several shots. The JP disc's `EPISODE1.SND` (map 0) equals its sound RAM in every area but the DSP work RAM, and 29 of its 32 slots hold their layer's words exactly (the other three differ only in pan, as in the Episode 3 state).
+- Confirmed: twelve slots play tone bank 1 voice 1, both layers, the shot's sample (start address and LEA 0xD05 as the layer's); the most recent, 675 samples in, at note 48.00 exactly. The gun's shot is that voice, as the code said.
+- Confirmed, a pitch envelope: the older shots' slots play the same voice at notes between 46.6 and 43.3, lower the further into the sample they are. A fit to the eight slots part way through (lead: not the driver's table): note 48 for the first 675 samples, then `43.3 + 4.7 * exp(-(s - 675) / 730)` at sample `s`, a fall of about 4.7 semitones that levels off. Layer bytes 27 to 31 index the pitch envelope table, which is not decoded.
+- The author's ear (2026-11-30): of the plain sample, both layers mixed, and both layers with the fitted pitch fall cut at the gate with a short release, the last is the closest to the game.
+- How the state was read: a RetroArch state file is `RASTATE` and a version byte, then chunks of a 4-byte tag and a 4-byte little-endian size, each padded to 8 bytes, ending with `END `; the `MEM ` chunk is a Mednafen state (`MDFNSVST`, with a 0 by 0 preview) that `tools/mednafen_state.py`'s `parse` reads unchanged. Saved uncompressed (RetroArch's `savestate_file_compression` off). Unwrapped by hand; neither probe reads the wrapper.
+
 ### Is story 11 feasible as written?
 
 - As written (the shot as a plain sample written as a WAV in the contract's subset): yes. The sample is plain 16-bit PCM, mono, in `EPISODE3.SND` (and the other files) with no packing, and at layer 0's rate, 11,025 Hz, it is inside 8,000 to 48,000 Hz. Writing it needs only the byte order swapped and a WAV header, which is byte-for-byte the same on every runtime. It can be found without fixed offsets: `AREAMAP.SND`'s map that fits the file's size, tone bank 1, the voice that sequence bank 1's song 0 plays, and the layer's base note.
@@ -507,13 +515,14 @@ What plays which effect, by the code (all leads):
 ### Not known
 
 - Which button input bits 0x80 and 0x100 are (lead: the fire button pressed and held).
-- What the DSP program does, the velocity and pitch envelope tables, bit 15 of layer bytes 2 and 3, and the music's event rules.
+- What the DSP program does, the velocity and pitch envelope tables (the shot has a pitch envelope; only its fitted shape is known), bit 15 of layer bytes 2 and 3, and the music's event rules.
 - How the driver turns velocity and volume into the total level.
 
 ## Save states
 
 - Mednafen stores RAM, VRAM and CRAM as host-endian 16-bit words. Swap bytes in pairs to get Saturn order.
 - `tools/mednafen_state.py` unpacks a state into `extracted/state_e03/`.
+- A RetroArch state from the Beetle Saturn core (Mednafen's Saturn emulator) holds a Mednafen state in its `MEM ` chunk; see Sound, "Confirmed by a save state after shots".
 
 ## Code
 
@@ -532,5 +541,4 @@ What plays which effect, by the code (all leads):
 3. Trace the VDP2 register set-up lists (0x52B58 onward) if story 3.4 needs the plane settings from the disc rather than as constants.
 4. Disassemble the Episode 3 region, then trace the code that reads `EPISODE3.DAT`.
 5. Confirm the lock-on marker against a save state with a target locked (the reticle's frames 1 to 3 should show in it too), with `tools/sprite_probe.py`.
-6. The author confirms by ear that effect 0 (`EPISODE3_seq1_song00_*` from `tools/sound_probe.py`) is the gun's shot. If it is not, or for a check that could fail: a Mednafen save state taken just after a shot in Episode 3, on which `sound_probe.py` should show two slots keyed on tone bank 1 voice 1 at note 48.
-7. Story 11: choose between the plain sample and a two-layer render with the envelope (see Sound, "Is story 11 feasible as written?").
+6. Decode the sound driver's pitch envelope table (tone bank header's third offset, indexed from layer bytes 27 to 31) for story 11's render of the shot, and check it against the fitted fall in Sound, "Confirmed by a save state after shots".

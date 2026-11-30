@@ -135,7 +135,8 @@ covers = ["CAP-8"]
 after = [3, 9, 10, 13]      # 13: both raise the extractor version, the reticle first so a stalled sound spike does not hold it; 3: both raise the extractor version and add rows to the contract's What-extraction-writes table
 hitl = true                 # the author listens in the headset
 risk = "medium"
-unknown = "The `.SND` layout and the gunshot's place in it, which spike 10 settles."
+unknown = "Answered by spike 10 (zwei-disc-formats.md, Sound): each `.SND` is sound RAM from 0xB000 laid out by `AREAMAP.SND`'s map for its size; the shot is tone bank 1's voice 1, one plain 16-bit big-endian mono sample of 3,333 samples, in every `.SND` but two, played as two layers (11,025 and 12,375 Hz at note 48) with a pitch envelope falling about 4.7 semitones, cut at a 155 ms gate with a release, and sent to the DSP; `tools/sound_probe.py` is the reference. Still unknown: the driver's pitch envelope table, of which only a fitted shape is known."
+notes = ["Decision (author, 2026-11-30): of the plain sample, the two layers mixed, and the two layers with the pitch fall cut at the gate with a release, the last is best, so story 11 writes that render (in integer arithmetic, so the PC and the headset agree), not the plain sample; the DSP's echo is left out."]
 
 [[entry]]
 id = 8

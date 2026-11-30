@@ -54,7 +54,7 @@ context:
 **Execution:**
 - [x] `tools/sound_probe.py` (new) -- unpack the state's sound RAM and slot registers; compare with each `.SND` file (where it loads); read the file's layout (driver, tone banks, tone headers); list the tones with their offset, length, bit depth, loop and implied rate; write each candidate as a WAV under `extracted/`; mark the slots the state was playing.
 - [x] `tests/tools/test_sound_probe.py` (new) -- the layout reading and the WAV writing, on hand-built bytes.
-- [ ] Find the gun's shot: by the tones' sizes and the state's slots, then by ear with the author (a short list of candidates, each a WAV), then the code that triggers it if needed. If static work stalls, write the author a Mednafen session (fire in Episode 3, watch the slots' start addresses).
+- [x] Find the gun's shot: by the tones' sizes and the state's slots, then by ear with the author (a short list of candidates, each a WAV), then the code that triggers it if needed. If static work stalls, write the author a Mednafen session (fire in Episode 3, watch the slots' start addresses).
 - [x] `zwei-disc-formats.md` -- a Sound section: where each `.SND` loads, its layout, the tone format, the shot's place (file, bank, tone) and how the driver plays it, PAL differences, each point confirmed or lead; whether story 11 is feasible as written; the Files table and Next list updated.
 
 **Acceptance Criteria:**
@@ -69,7 +69,8 @@ context:
 - The shot, by the code (lead): effect 0, played by the player's update 0x060229E8 right after it queues a shot through 0x0601868E. Effect 0 is sequence bank 1 song 0: tone bank 1 voice 1 at note 48, two layers of one 16-bit sample (11,025 Hz and 12,375 Hz) with an attack, a 155 ms gate, a release and a DSP send: a shaped voice. The effect the state is playing, effect 3, is the wing flap by the code (0x06021168, on the wing beat's phase), so it was ruled out.
 - Story 11 is feasible as written for the plain sample (16-bit mono PCM at 11,025 Hz); a faithful copy needs the two layers mixed and the envelope applied, which needs no chip emulation except for the DSP's effect.
 - PAL: `EPISODE3.SND` is the same, and the probe gives the same comparisons and byte-identical WAVs on both discs.
-- Still open: the author's ear on the candidates (task 3 stays open until then), then entry 11's `unknown` through `bmad-ticket`.
+- 2026-11-30: the author found effect 0's WAVs did not sound right, so a state after shots settled it (the check the notes' Next list named). Taken in RetroArch's Beetle Saturn core in Episode 1, unwrapped by hand from RetroArch's `RASTATE` chunks to the Mednafen state inside, and run through `sound_probe.py --file EPISODE1.SND`: twelve slots play tone bank 1 voice 1, the most recent at note 48.00, the older ones lower, so the shot is confirmed and has a pitch envelope (fitted, not decoded). A throwaway render with the fall (`extracted/sound-probe-shot/`) is the one the author picked. Written into `zwei-disc-formats.md`, Sound; entry 11's `unknown` answered with the decision.
+- Beyond the plan: no change to the probes for RetroArch states; the wrapper's layout is in the notes.
 - Beyond the plan's file list: `tools/README.md` gained a paragraph on `sound_probe.py` and the probe in the Python tests' list, as for the other probes.
 
 ## Plan Change Log
@@ -100,3 +101,4 @@ Run 2026-11-28 (see Implementation Notes for results): `tools/test.sh`; the prob
 
 **Manual checks (if no CLI):**
 - The author listens to the candidates and names the gun's shot.
+- 2026-11-30, the author: of effect 0's WAVs, "that sound doesn't sound right", and that it was the right sound played wrongly ("its 2"); then, of the renders with the pitch fall from the state after shots, "shot_sweep_mix_gated.wav is best": both layers, the fall, cut at the gate with a release.
